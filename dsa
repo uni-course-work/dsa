@@ -4,6 +4,7 @@
 import argparse
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -567,19 +568,32 @@ def show_problem(problem_id, problems):
 
     start = content.find(marker)
 
-    if start < 0:
-        raise RuntimeError(
-            f"Problem {problem_id} is missing from "
-            f"{readme.relative_to(ROOT)}"
+    if start >= 0:
+        start += len(marker)
+        end = content.find('<a id="problem-', start)
+        statement = content[start:end if end >= 0 else len(content)].lstrip()
+    else:
+        heading = re.search(
+            rf"(?m)^### {re.escape(problem_id)}\b[^\n]*",
+            content,
         )
+        if heading is None:
+            raise RuntimeError(
+                f"Problem {problem_id} is missing from "
+                f"{readme.relative_to(ROOT)}"
+            )
 
-    end = content.find('<a id="problem-', start + len(marker))
+        next_heading = re.search(
+            rf"(?m)^### {re.escape(group['id'])}-\d{{2}}\b[^\n]*",
+            content[heading.end():],
+        )
+        end = (
+            heading.end() + next_heading.start()
+            if next_heading is not None
+            else len(content)
+        )
+        statement = content[heading.start():end].lstrip()
 
-    statement = content[
-        start:end if end >= 0 else len(content)
-    ]
-
-    statement = statement[len(marker):].lstrip()
     console.print(Markdown(statement))
 
 
