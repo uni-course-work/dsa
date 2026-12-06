@@ -8,21 +8,6 @@
 
 namespace dsa {
 template <typename T> class raw_buffer {
-  std::size_t cap;
-  void *memory;
-  void clear() {
-    if (memory == nullptr) {
-      return;
-    }
-    if constexpr (alignof(T) > __STDCPP_DEFAULT_NEW_ALIGNMENT__) {
-      ::operator delete(memory, std::align_val_t(alignof(T)));
-    } else {
-      ::operator delete(memory);
-    }
-    memory = nullptr;
-    cap = 0;
-  }
-
 public:
   explicit raw_buffer(std::size_t cap) : cap{cap} {
     if (cap == 0) {
@@ -57,5 +42,21 @@ public:
   const T *data() const noexcept { return static_cast<const T *>(memory); }
   std::size_t capacity() const noexcept { return cap; }
   ~raw_buffer() { clear(); }
+
+private:
+  std::size_t cap;
+  void *memory;
+  void clear() {
+    if (memory == nullptr) {
+      return;
+    }
+    if constexpr (alignof(T) > __STDCPP_DEFAULT_NEW_ALIGNMENT__) {
+      ::operator delete(memory, std::align_val_t(alignof(T)));
+    } else {
+      ::operator delete(memory);
+    }
+    memory = nullptr;
+    cap = 0;
+  }
 };
 } // namespace dsa
