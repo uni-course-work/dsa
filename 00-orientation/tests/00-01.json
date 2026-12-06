@@ -4,6 +4,39 @@
       "name": "available C++20 compiler",
       "input": "",
       "expected": "C++20: available\n"
+    },
+    {
+      "name": "ignores standard input",
+      "input": "this input is ignored\n",
+      "expected": "C++20: available\n"
+    },
+    {
+      "name": "empty CXX uses the default compiler",
+      "input": "",
+      "env": {
+        "CXX": ""
+      },
+      "expected": "C++20: available\n"
+    },
+    {
+      "name": "missing compiler is an operational error",
+      "input": "",
+      "env": {
+        "CXX": "__dsa_test_missing_compiler__"
+      },
+      "expected": "",
+      "expected_exit_code": "nonzero",
+      "stderr_nonempty": true
+    },
+    {
+      "name": "rejects unexpected arguments",
+      "args": [
+        "--unexpected"
+      ],
+      "input": "",
+      "expected": "",
+      "expected_exit_code": "nonzero",
+      "stderr_nonempty": true
     }
   ]
 }

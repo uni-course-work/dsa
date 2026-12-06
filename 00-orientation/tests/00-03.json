@@ -4,6 +4,42 @@
       "name": "swap reports move operations",
       "input": "7 42\n",
       "expected": "first=42\nsecond=7\ncopy-constructions=0\nmove-constructions=1\ncopy-assignments=0\nmove-assignments=2\n"
+    },
+    {
+      "name": "swaps negative and positive values",
+      "input": "-8 3\n",
+      "expected": "first=3\nsecond=-8\ncopy-constructions=0\nmove-constructions=1\ncopy-assignments=0\nmove-assignments=2\n"
+    },
+    {
+      "name": "swaps equal values",
+      "input": "5 5\n",
+      "expected": "first=5\nsecond=5\ncopy-constructions=0\nmove-constructions=1\ncopy-assignments=0\nmove-assignments=2\n"
+    },
+    {
+      "name": "swaps signed 32-bit boundaries",
+      "input": "-2147483648 2147483647\n",
+      "expected": "first=2147483647\nsecond=-2147483648\ncopy-constructions=0\nmove-constructions=1\ncopy-assignments=0\nmove-assignments=2\n"
+    },
+    {
+      "name": "rejects a missing operand",
+      "input": "7\n",
+      "expected": "",
+      "expected_exit_code": "nonzero",
+      "stderr_nonempty": true
+    },
+    {
+      "name": "rejects extra input",
+      "input": "7 42 extra\n",
+      "expected": "",
+      "expected_exit_code": "nonzero",
+      "stderr_nonempty": true
+    },
+    {
+      "name": "rejects an out-of-range operand",
+      "input": "2147483648 0\n",
+      "expected": "",
+      "expected_exit_code": "nonzero",
+      "stderr_nonempty": true
     }
   ]
 }

@@ -14,6 +14,56 @@
       "name": "zero sum",
       "input": "0 0\n",
       "expected": "0\n"
+    },
+    {
+      "name": "input without final newline",
+      "input": "19 23",
+      "expected": "42\n"
+    },
+    {
+      "name": "largest representable sum",
+      "input": "9223372036854775806 1\n",
+      "expected": "9223372036854775807\n"
+    },
+    {
+      "name": "smallest representable sum",
+      "input": "-9223372036854775807 -1\n",
+      "expected": "-9223372036854775808\n"
+    },
+    {
+      "name": "rejects empty input",
+      "input": "",
+      "expected": "",
+      "expected_exit_code": "nonzero",
+      "stderr_nonempty": true
+    },
+    {
+      "name": "rejects a missing operand",
+      "input": "19\n",
+      "expected": "",
+      "expected_exit_code": "nonzero",
+      "stderr_nonempty": true
+    },
+    {
+      "name": "rejects extra input",
+      "input": "19 23 42\n",
+      "expected": "",
+      "expected_exit_code": "nonzero",
+      "stderr_nonempty": true
+    },
+    {
+      "name": "rejects a non-integer operand",
+      "input": "19 nope\n",
+      "expected": "",
+      "expected_exit_code": "nonzero",
+      "stderr_nonempty": true
+    },
+    {
+      "name": "rejects an out-of-range operand",
+      "input": "9223372036854775808 0\n",
+      "expected": "",
+      "expected_exit_code": "nonzero",
+      "stderr_nonempty": true
     }
   ]
 }
