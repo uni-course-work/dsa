@@ -1,0 +1,278 @@
+schema: 1
+course:
+  id: dsa-lab
+  title: Data Structures and Algorithms Lab
+  language: C++20
+  problem_count: 144
+  component_statuses: [none, own, std]
+psets:
+  - id: "00"
+    slug: orientation
+    title: Orientation
+    theme: Foundations
+    depends_on: []
+    problems:
+      - {id: "00-01", title: Toolchain doctor, kind: TOOL, difficulty: 1, provides: [toolchain-report], uses: [], synopsis: "Probe the local C++ toolchain and print a reproducible capability report."}
+      - {id: "00-02", title: First check, kind: SOLVE, difficulty: 1, provides: [], uses: [], synopsis: "Implement add(int64, int64) and a program that reads two signed 64-bit integers and prints their sum."}
+      - {id: "00-03", title: Tracked swap lab, kind: TOOL, difficulty: 2, provides: [tracked-playground], uses: [], synopsis: "Build a small CLI that swaps tracked values and reports copy and move counts."}
+  - id: "01"
+    slug: raw-memory-lifetime
+    title: Raw memory and lifetime
+    theme: Foundations
+    depends_on: ["00"]
+    problems:
+      - {id: "01-01", title: Aligned raw buffer, kind: BUILD, difficulty: 3, provides: [raw_buffer], uses: [], synopsis: "Implement an aligned, non-owning-capacity raw storage buffer."}
+      - {id: "01-02", title: Lifetime algorithms, kind: BUILD, difficulty: 4, provides: [uninitialized_algorithms], uses: [raw_buffer], synopsis: "Clone manual construction, destruction, and uninitialized copy, move, and fill with rollback."}
+      - {id: "01-03", title: Bump arena, kind: BUILD, difficulty: 3, provides: [arena_allocator], uses: [raw_buffer], synopsis: "Implement a monotonic arena with alignment-aware allocation and reset."}
+      - {id: "01-04", title: Free-list pool, kind: BUILD, difficulty: 4, provides: [pool_allocator], uses: [raw_buffer], synopsis: "Implement a fixed-block pool that recycles freed slots safely."}
+      - {id: "01-05", title: Allocator traits adapter, kind: BUILD, difficulty: 5, provides: [dsa_allocator], uses: [arena_allocator, pool_allocator], synopsis: "Build an allocator conforming to allocator_traits expectations."}
+      - {id: "01-06", title: Unique owner, kind: BUILD, difficulty: 4, provides: [unique_ptr], uses: [], synopsis: "Implement move-only unique ownership with custom deleter support."}
+      - {id: "01-07", title: Shared owner, kind: BUILD, difficulty: 5, provides: [shared_ptr, weak_ptr], uses: [unique_ptr], synopsis: "Implement reference-counted ownership and weak observation."}
+  - id: "02"
+    slug: arrays-dynamic-arrays
+    title: Arrays and dynamic arrays
+    theme: Linear structures
+    depends_on: ["01"]
+    problems:
+      - {id: "02-01", title: Fixed array, kind: BUILD, difficulty: 3, provides: [array], uses: [], synopsis: "Implement a fixed-size aggregate with tuple and iterator interoperability."}
+      - {id: "02-02", title: Dynamic vector, kind: BUILD, difficulty: 5, provides: [vector], uses: [raw_buffer, uninitialized_algorithms, dsa_allocator], synopsis: "Implement an allocator-aware vector with strong insertion guarantees and contiguous iterators."}
+      - {id: "02-03", title: Small vector, kind: BUILD, difficulty: 5, provides: [small_vector], uses: [vector], synopsis: "Implement inline-capacity dynamic storage with correct spill and move semantics."}
+      - {id: "02-04", title: Ring buffer, kind: BUILD, difficulty: 4, provides: [ring_buffer], uses: [raw_buffer, dsa_allocator], synopsis: "Implement a bounded circular sequence with wraparound-safe access."}
+      - {id: "02-05", title: Span view, kind: BUILD, difficulty: 3, provides: [span], uses: [array, vector], synopsis: "Implement a non-owning contiguous range view with extent checks."}
+      - {id: "02-06", title: Small string, kind: BUILD, difficulty: 5, provides: [string], uses: [vector, dsa_allocator], synopsis: "Implement a UTF-8-byte string with small-string optimisation and value semantics."}
+      - {id: "02-07", title: Packed bits (stretch), kind: BUILD, difficulty: 5, provides: [vector_bool], uses: [vector], synopsis: "Implement a packed Boolean sequence and proxy reference semantics."}
+      - {id: "02-08", title: Range totals, kind: SOLVE, difficulty: 3, provides: [], uses: [vector], synopsis: "Answer a workload of prefix-sum and difference-array range requests."}
+      - {id: "02-09", title: Window constraints, kind: SOLVE, difficulty: 4, provides: [], uses: [vector], synopsis: "Find optimal two-pointer and sliding-window intervals under stated constraints."}
+  - id: "03"
+    slug: linked-lists
+    title: Linked lists
+    theme: Linear structures
+    depends_on: ["02"]
+    problems:
+      - {id: "03-01", title: Forward list, kind: BUILD, difficulty: 4, provides: [forward_list], uses: [dsa_allocator], synopsis: "Implement a singly linked container with forward iterators and node operations."}
+      - {id: "03-02", title: Doubly linked list, kind: BUILD, difficulty: 5, provides: [list], uses: [dsa_allocator], synopsis: "Implement a stable-iterator list including splice, merge, and stable sort."}
+      - {id: "03-03", title: Intrusive list, kind: BUILD, difficulty: 4, provides: [intrusive_list], uses: [], synopsis: "Implement a non-owning intrusive doubly linked list with hook safety checks."}
+      - {id: "03-04", title: Cycle inspector, kind: SOLVE, difficulty: 3, provides: [], uses: [forward_list], synopsis: "Detect and describe cycles in linked node chains without auxiliary storage."}
+      - {id: "03-05", title: Group reversal, kind: SOLVE, difficulty: 4, provides: [], uses: [forward_list], synopsis: "Reverse a linked sequence in fixed-size groups while preserving the remainder."}
+      - {id: "03-06", title: Polynomial ledger, kind: SOLVE, difficulty: 4, provides: [], uses: [list], synopsis: "Add and normalise sparse polynomials represented as linked terms."}
+      - {id: "03-07", title: Josephus scheduler, kind: SOLVE, difficulty: 3, provides: [], uses: [list], synopsis: "Simulate circular elimination with a specified survivor convention."}
+      - {id: "03-08", title: tail clone, kind: TOOL, difficulty: 4, provides: [tail], uses: [ring_buffer, string], synopsis: "Build a robust tail-like CLI with line and byte modes."}
+  - id: "04"
+    slug: stacks-queues-deques
+    title: Stacks, queues, deques
+    theme: Linear structures
+    depends_on: ["03"]
+    problems:
+      - {id: "04-01", title: Block-map deque, kind: BUILD, difficulty: 5, provides: [deque], uses: [dsa_allocator], synopsis: "Implement random-access deque storage using a growable block map."}
+      - {id: "04-02", title: Stack and queue adapters, kind: BUILD, difficulty: 3, provides: [stack, queue], uses: [deque], synopsis: "Implement standard-style container adapters with constrained underlying containers."}
+      - {id: "04-03", title: Queue variants, kind: BUILD, difficulty: 4, provides: [two_stack_queue, circular_queue], uses: [stack, ring_buffer], synopsis: "Implement a queue from two stacks and a bounded circular queue."}
+      - {id: "04-04", title: Bracket verifier, kind: SOLVE, difficulty: 2, provides: [], uses: [stack, string], synopsis: "Validate nested delimiters while reporting the first specified error location."}
+      - {id: "04-05", title: Infix to postfix, kind: SOLVE, difficulty: 4, provides: [], uses: [stack, queue], synopsis: "Tokenise and convert expressions with the shunting-yard rules supplied."}
+      - {id: "04-06", title: Next greater element, kind: SOLVE, difficulty: 3, provides: [], uses: [vector, stack], synopsis: "Answer next-greater queries over adversarial input orders."}
+      - {id: "04-07", title: Window and histogram, kind: SOLVE, difficulty: 5, provides: [], uses: [deque, stack], synopsis: "Compute sliding-window maxima and largest histogram rectangles for batched inputs."}
+      - {id: "04-08", title: calc REPL, kind: TOOL, difficulty: 4, provides: [calc], uses: [stack, queue, string], synopsis: "Build an interactive expression calculator with defined diagnostics."}
+  - id: "05"
+    slug: sorting
+    title: Sorting
+    theme: Algorithms
+    depends_on: ["04"]
+    problems:
+      - {id: "05-01", title: Insertion sort, kind: BUILD, difficulty: 2, provides: [insertion_sort], uses: [vector], synopsis: "Implement stable iterator-based insertion sort."}
+      - {id: "05-02", title: Stable merge sort, kind: BUILD, difficulty: 4, provides: [merge_sort], uses: [vector, dsa_allocator], synopsis: "Implement stable merge sort with bounded auxiliary storage."}
+      - {id: "05-03", title: Three-way quicksort, kind: BUILD, difficulty: 4, provides: [quick_sort], uses: [vector], synopsis: "Implement comparator-aware quicksort with duplicate-safe partitioning and pivot policies."}
+      - {id: "05-04", title: Introsort, kind: BUILD, difficulty: 5, provides: [intro_sort], uses: [quick_sort], synopsis: "Implement an adversary-resistant introspective sort."}
+      - {id: "05-05", title: Integer sorts, kind: BUILD, difficulty: 4, provides: [counting_sort, radix_sort], uses: [vector], synopsis: "Implement stable counting and radix sorting under explicit domain contracts."}
+      - {id: "05-06", title: nth element, kind: BUILD, difficulty: 4, provides: [nth_element], uses: [quick_sort], synopsis: "Partition a range around its nth element without fully sorting it."}
+      - {id: "05-07", title: Inversion audit, kind: SOLVE, difficulty: 4, provides: [], uses: [merge_sort], synopsis: "Count inversions exactly without overflowing the required result type."}
+      - {id: "05-08", title: External merge sort, kind: TOOL, difficulty: 5, provides: [external_sort], uses: [merge_sort], synopsis: "Sort a large line stream within a stated memory budget."}
+  - id: "06"
+    slug: searching-selection
+    title: Searching and selection
+    theme: Algorithms
+    depends_on: ["05"]
+    problems:
+      - {id: "06-01", title: Bound family, kind: BUILD, difficulty: 4, provides: [lower_bound, upper_bound, equal_range], uses: [vector, forward_list], synopsis: "Implement bounds algorithms that respect iterator-category complexity."}
+      - {id: "06-02", title: Binary search on answer, kind: SOLVE, difficulty: 4, provides: [], uses: [lower_bound], synopsis: "Find a minimum feasible value through a monotone predicate."}
+      - {id: "06-03", title: Exponential search, kind: SOLVE, difficulty: 3, provides: [], uses: [lower_bound], synopsis: "Locate a key in an unbounded sorted access interface."}
+      - {id: "06-04", title: Median of medians, kind: BUILD, difficulty: 5, provides: [select], uses: [vector], synopsis: "Implement deterministic linear-time selection with a specified partition contract."}
+      - {id: "06-05", title: Rotated catalogue, kind: SOLVE, difficulty: 4, provides: [], uses: [vector], synopsis: "Search and characterise sorted rotations in the presence of duplicates."}
+      - {id: "06-06", title: bsearch utility, kind: TOOL, difficulty: 3, provides: [bsearch], uses: [lower_bound, string], synopsis: "Build a command-line sorted-file lookup utility with clear failure modes."}
+  - id: "07"
+    slug: hashing
+    title: Hashing
+    theme: Algorithms
+    depends_on: ["06"]
+    problems:
+      - {id: "07-01", title: Hash toolkit, kind: BUILD, difficulty: 3, provides: [hash_functions], uses: [], synopsis: "Implement specified integer and string hashes plus hash specialisations."}
+      - {id: "07-02", title: Chained hash table, kind: BUILD, difficulty: 5, provides: [unordered_map, unordered_set], uses: [list, hash_functions, dsa_allocator], synopsis: "Implement separate chaining with bucket, load-factor, and rehash interfaces."}
+      - {id: "07-03", title: Open-addressed table, kind: BUILD, difficulty: 5, provides: [linear_hash_map, robin_hood_hash_map], uses: [vector, hash_functions], synopsis: "Implement linear-probing and Robin-Hood maps with deletion and rehashing."}
+      - {id: "07-04", title: Cuckoo table, kind: BUILD, difficulty: 5, provides: [cuckoo_hash_map], uses: [vector, hash_functions], synopsis: "Implement two-choice cuckoo insertion with cycle recovery."}
+      - {id: "07-05", title: Bloom filter, kind: BUILD, difficulty: 3, provides: [bloom_filter], uses: [vector_bool, hash_functions], synopsis: "Implement a false-positive-bounded membership filter."}
+      - {id: "07-06", title: Count-min sketch, kind: BUILD, difficulty: 4, provides: [count_min_sketch], uses: [vector, hash_functions], synopsis: "Implement an approximate frequency sketch with documented error semantics."}
+      - {id: "07-07", title: Hashing workloads, kind: SOLVE, difficulty: 4, provides: [], uses: [unordered_map, list], synopsis: "Solve two-sum, anagram grouping, and LRU-cache scenarios under their separate contracts."}
+      - {id: "07-08", title: freq and dedup, kind: TOOL, difficulty: 4, provides: [freq, dedup], uses: [unordered_map, unordered_set, string], synopsis: "Build frequency-counting and duplicate-filter command modes."}
+  - id: "08"
+    slug: heaps-priority-queues
+    title: Heaps and priority queues
+    theme: Algorithms
+    depends_on: ["07"]
+    problems:
+      - {id: "08-01", title: Binary heap algorithms, kind: BUILD, difficulty: 4, provides: [push_heap, pop_heap, make_heap], uses: [vector], synopsis: "Implement iterator-based binary heap primitives with comparison counting."}
+      - {id: "08-02", title: Priority queue, kind: BUILD, difficulty: 3, provides: [priority_queue], uses: [push_heap, pop_heap, vector], synopsis: "Implement a standard-style priority queue adapter."}
+      - {id: "08-03", title: D-ary heap, kind: BUILD, difficulty: 4, provides: [dary_heap], uses: [vector], synopsis: "Implement a configurable-arity heap with invariant hooks."}
+      - {id: "08-04", title: Indexed heap, kind: BUILD, difficulty: 5, provides: [indexed_heap], uses: [vector, unordered_map], synopsis: "Implement handles and decrease-key without stale-index errors."}
+      - {id: "08-05", title: Meldable heaps, kind: BUILD, difficulty: 5, provides: [pairing_heap, leftist_heap], uses: [dsa_allocator], synopsis: "Implement pairing and leftist heaps with efficient meld operations."}
+      - {id: "08-06", title: Heapsort, kind: BUILD, difficulty: 3, provides: [heap_sort], uses: [make_heap, pop_heap], synopsis: "Sort in place through heap primitives under comparator requirements."}
+      - {id: "08-07", title: Priority workloads, kind: SOLVE, difficulty: 4, provides: [], uses: [priority_queue, indexed_heap], synopsis: "Solve top-k, running median, k-way merge, and scheduler workloads."}
+      - {id: "08-08", title: Streaming topk, kind: TOOL, difficulty: 4, provides: [topk], uses: [priority_queue, string], synopsis: "Build a bounded-memory streaming top-k command-line utility."}
+  - id: "09"
+    slug: binary-trees-bst
+    title: Binary trees and BST
+    theme: Trees
+    depends_on: ["08"]
+    problems:
+      - {id: "09-01", title: Tree traversals, kind: BUILD, difficulty: 4, provides: [tree_traversals], uses: [stack], synopsis: "Implement recursive, iterative, and Morris traversal APIs."}
+      - {id: "09-02", title: Binary search tree, kind: BUILD, difficulty: 5, provides: [bst], uses: [dsa_allocator], synopsis: "Implement a BST with bidirectional in-order iterators and bound queries."}
+      - {id: "09-03", title: Order statistics tree, kind: BUILD, difficulty: 5, provides: [order_statistic_tree], uses: [bst], synopsis: "Augment a BST with tested rank and select operations."}
+      - {id: "09-04", title: Lowest common ancestor, kind: SOLVE, difficulty: 3, provides: [], uses: [tree_traversals], synopsis: "Answer LCA queries using the supplied tree representation."}
+      - {id: "09-05", title: Tree inspection, kind: SOLVE, difficulty: 4, provides: [], uses: [tree_traversals], synopsis: "Validate BST ordering and compute tree diameter with required edge conventions."}
+      - {id: "09-06", title: Tree codec, kind: SOLVE, difficulty: 5, provides: [], uses: [queue, string], synopsis: "Serialise, deserialise, and reconstruct trees from specified traversal inputs."}
+      - {id: "09-07", title: tree printer, kind: TOOL, difficulty: 4, provides: [tree], uses: [tree_traversals, string], synopsis: "Print a directory tree with deterministic ordering and error reporting."}
+  - id: "10"
+    slug: balanced-ordered-structures
+    title: Balanced and ordered structures
+    theme: Trees
+    depends_on: ["09"]
+    problems:
+      - {id: "10-01", title: AVL tree, kind: BUILD, difficulty: 5, provides: [avl_tree], uses: [bst], synopsis: "Implement rotations, balance metadata, and ordered iterators."}
+      - {id: "10-02", title: Red-black map, kind: BUILD, difficulty: 5, provides: [map, set, multimap, multiset], uses: [dsa_allocator], synopsis: "Implement red-black ordered associative containers with standard-style semantics."}
+      - {id: "10-03", title: Self-adjusting trees, kind: BUILD, difficulty: 5, provides: [treap, splay_tree], uses: [bst], synopsis: "Implement randomized treap and access-adaptive splay tree variants."}
+      - {id: "10-04", title: B-tree, kind: BUILD, difficulty: 5, provides: [btree], uses: [vector, dsa_allocator], synopsis: "Implement a multiway ordered tree with split and merge invariants."}
+      - {id: "10-05", title: Skip list, kind: BUILD, difficulty: 5, provides: [skip_list], uses: [dsa_allocator], synopsis: "Implement a seeded probabilistic ordered list with reproducible levels."}
+      - {id: "10-06", title: Interval merging, kind: SOLVE, difficulty: 4, provides: [], uses: [map], synopsis: "Maintain and merge a changing set of ordered intervals."}
+      - {id: "10-07", title: Sliding median, kind: SOLVE, difficulty: 5, provides: [], uses: [multiset], synopsis: "Compute fixed-window medians under duplicates and deletion rules."}
+      - {id: "10-08", title: Calendar booking, kind: SOLVE, difficulty: 4, provides: [], uses: [map], synopsis: "Accept or reject bookings while enforcing stated overlap limits."}
+      - {id: "10-09", title: Ordered kvstore, kind: TOOL, difficulty: 5, provides: [kvstore], uses: [map, string], synopsis: "Build an in-memory ordered key-value CLI with range scans."}
+  - id: "11"
+    slug: range-queries-augmentation
+    title: Range queries and augmentation
+    theme: Trees
+    depends_on: ["10"]
+    problems:
+      - {id: "11-01", title: Fenwick family, kind: BUILD, difficulty: 4, provides: [fenwick_tree], uses: [vector], synopsis: "Implement 1D, 2D, and range-update Fenwick operations."}
+      - {id: "11-02", title: Segment trees, kind: BUILD, difficulty: 5, provides: [segment_tree, lazy_segment_tree], uses: [vector], synopsis: "Implement iterative and lazy-propagated range aggregation trees."}
+      - {id: "11-03", title: Static range structures, kind: BUILD, difficulty: 4, provides: [sparse_table, sqrt_decomposition], uses: [vector], synopsis: "Implement sparse-table and square-root-decomposition query structures."}
+      - {id: "11-04", title: Interval tree, kind: BUILD, difficulty: 5, provides: [interval_tree], uses: [avl_tree], synopsis: "Implement augmented interval-overlap queries with invariant checking."}
+      - {id: "11-05", title: Offline range queries, kind: SOLVE, difficulty: 5, provides: [], uses: [fenwick_tree, segment_tree], synopsis: "Solve skyline and offline query workloads with certified answers."}
+      - {id: "11-06", title: Fenwick inversions, kind: SOLVE, difficulty: 4, provides: [], uses: [fenwick_tree], synopsis: "Count inversions after coordinate compression under duplicate rules."}
+      - {id: "11-07", title: rangeq engine, kind: TOOL, difficulty: 5, provides: [rangeq], uses: [segment_tree, string], synopsis: "Build a query-engine CLI supporting updates and range aggregates."}
+  - id: "12"
+    slug: strings-tries
+    title: Strings and tries
+    theme: Algorithms
+    depends_on: ["11"]
+    problems:
+      - {id: "12-01", title: Trie family, kind: BUILD, difficulty: 5, provides: [trie, radix_tree], uses: [string, dsa_allocator], synopsis: "Implement prefix and compressed radix dictionaries with deterministic iteration."}
+      - {id: "12-02", title: Prefix matching, kind: BUILD, difficulty: 4, provides: [kmp, z_function], uses: [vector, string], synopsis: "Implement KMP and Z preprocessing/search interfaces."}
+      - {id: "12-03", title: Rolling hash, kind: BUILD, difficulty: 4, provides: [rolling_hash], uses: [vector, string], synopsis: "Implement collision-aware rolling substring hashes."}
+      - {id: "12-04", title: Aho-Corasick, kind: BUILD, difficulty: 5, provides: [aho_corasick], uses: [trie, queue], synopsis: "Implement a multi-pattern automaton with output propagation."}
+      - {id: "12-05", title: Suffix array, kind: BUILD, difficulty: 5, provides: [suffix_array, lcp_array], uses: [vector, string], synopsis: "Build suffix and LCP arrays with verifiable ordering."}
+      - {id: "12-06", title: Dictionary challenges, kind: SOLVE, difficulty: 5, provides: [], uses: [trie, suffix_array], synopsis: "Implement autocomplete, word search, and longest-repeated-substring tasks."}
+      - {id: "12-07", title: grep -F clone, kind: TOOL, difficulty: 5, provides: [grep_fixed], uses: [aho_corasick, string], synopsis: "Build a multi-pattern fixed-string search command with golden I/O cases."}
+  - id: "13"
+    slug: graph-foundations
+    title: Graph foundations
+    theme: Graphs
+    depends_on: ["12"]
+    problems:
+      - {id: "13-01", title: Union-find, kind: BUILD, difficulty: 4, provides: [disjoint_set], uses: [vector], synopsis: "Implement union by size and path compression with operation counters."}
+      - {id: "13-02", title: Graph representations, kind: BUILD, difficulty: 4, provides: [adjacency_list, adjacency_matrix, csr_graph], uses: [vector], synopsis: "Implement mutable adjacency-list and matrix graphs plus immutable compressed sparse rows."}
+      - {id: "13-03", title: Iterative traversal, kind: BUILD, difficulty: 4, provides: [bfs, dfs], uses: [queue, stack, adjacency_list], synopsis: "Implement iterative breadth-first and depth-first traversal APIs."}
+      - {id: "13-04", title: Directed graph order, kind: BUILD, difficulty: 5, provides: [topological_sort, strongly_connected_components], uses: [adjacency_list, stack], synopsis: "Implement topological ordering and SCC identification with diagnostics."}
+      - {id: "13-05", title: Connectivity analysis, kind: BUILD, difficulty: 5, provides: [bridges, articulation_points, bipartite_check], uses: [adjacency_list], synopsis: "Find cut structure and test bipartiteness under disconnected graphs."}
+      - {id: "13-06", title: Graph scenarios, kind: SOLVE, difficulty: 4, provides: [], uses: [bfs, dfs, topological_sort], synopsis: "Solve islands, course scheduling, and word-ladder instances."}
+      - {id: "13-07", title: depgraph resolver, kind: TOOL, difficulty: 4, provides: [depgraph], uses: [topological_sort, string], synopsis: "Build a build-order resolver with cycle diagnostics."}
+  - id: "14"
+    slug: shortest-paths-spanning-trees
+    title: Shortest paths and spanning trees
+    theme: Graphs
+    depends_on: ["13"]
+    problems:
+      - {id: "14-01", title: Dijkstra, kind: BUILD, difficulty: 5, provides: [dijkstra], uses: [indexed_heap, adjacency_list], synopsis: "Implement nonnegative shortest paths using indexed decrease-key."}
+      - {id: "14-02", title: Bellman-Ford, kind: BUILD, difficulty: 4, provides: [bellman_ford], uses: [vector], synopsis: "Implement shortest paths and extract reachable negative cycles."}
+      - {id: "14-03", title: Grid route algorithms, kind: BUILD, difficulty: 5, provides: [zero_one_bfs, astar], uses: [deque, priority_queue], synopsis: "Implement 0-1 BFS and A-star on specified weighted grids."}
+      - {id: "14-04", title: Floyd-Warshall, kind: BUILD, difficulty: 4, provides: [floyd_warshall], uses: [vector], synopsis: "Implement all-pairs shortest paths with overflow-safe infinity handling."}
+      - {id: "14-05", title: Kruskal MST, kind: BUILD, difficulty: 4, provides: [kruskal], uses: [disjoint_set, intro_sort], synopsis: "Implement a minimum spanning forest with deterministic tie handling."}
+      - {id: "14-06", title: Prim MST, kind: BUILD, difficulty: 4, provides: [prim], uses: [indexed_heap, adjacency_list], synopsis: "Implement frontier-based minimum spanning forests."}
+      - {id: "14-07", title: Road router, kind: TOOL, difficulty: 5, provides: [router], uses: [dijkstra, astar, string], synopsis: "Build a road-network routing CLI with route certificates."}
+  - id: "15"
+    slug: dynamic-programming-i
+    title: Dynamic programming I
+    theme: DP
+    depends_on: ["14"]
+    problems:
+      - {id: "15-01", title: One-dimensional DP, kind: SOLVE, difficulty: 3, provides: [], uses: [vector], synopsis: "Solve a family of stated linear recurrence optimisation tasks."}
+      - {id: "15-02", title: Packing DP, kind: SOLVE, difficulty: 4, provides: [], uses: [vector], synopsis: "Solve knapsack and coin-change variants with precise reconstruction rules."}
+      - {id: "15-03", title: Longest common subsequence, kind: SOLVE, difficulty: 4, provides: [], uses: [vector, string], synopsis: "Compute an LCS and meet the specified tie-breaking convention."}
+      - {id: "15-04", title: Longest increasing subsequence, kind: SOLVE, difficulty: 4, provides: [], uses: [lower_bound, vector], synopsis: "Produce an n-log-n LIS and a valid reconstruction."}
+      - {id: "15-05", title: Edit distance, kind: SOLVE, difficulty: 4, provides: [], uses: [vector, string], synopsis: "Compute weighted edit distance and reconstruct an edit script."}
+      - {id: "15-06", title: Matrix chain, kind: SOLVE, difficulty: 4, provides: [], uses: [vector], synopsis: "Optimise matrix parenthesisation and return a certified plan."}
+      - {id: "15-07", title: DP reconstruction, kind: SOLVE, difficulty: 4, provides: [], uses: [vector], synopsis: "Add space-aware solution reconstruction to supplied DP tables."}
+      - {id: "15-08", title: diff utility, kind: TOOL, difficulty: 5, provides: [diff], uses: [string, vector], synopsis: "Build a line-oriented diff CLI with a minimum-edit certificate."}
+  - id: "16"
+    slug: dynamic-programming-ii
+    title: Dynamic programming II
+    theme: DP
+    depends_on: ["15"]
+    problems:
+      - {id: "16-01", title: Bitmask DP, kind: SOLVE, difficulty: 5, provides: [], uses: [vector], synopsis: "Solve subset-state optimisation instances within stated limits."}
+      - {id: "16-02", title: Tree DP, kind: SOLVE, difficulty: 5, provides: [], uses: [tree_traversals, vector], synopsis: "Optimise over rooted trees while returning valid choices."}
+      - {id: "16-03", title: Digit DP, kind: SOLVE, difficulty: 5, provides: [], uses: [vector, string], synopsis: "Count bounded integers satisfying digit-state constraints."}
+      - {id: "16-04", title: Interval DP, kind: SOLVE, difficulty: 5, provides: [], uses: [vector], synopsis: "Optimise over intervals with specified transition semantics."}
+      - {id: "16-05", title: Convex hull trick, kind: BUILD, difficulty: 5, provides: [convex_hull_trick], uses: [deque], synopsis: "Implement a monotone-line optimisation structure with exact arithmetic rules."}
+      - {id: "16-06", title: DP optimisations, kind: SOLVE, difficulty: 5, provides: [], uses: [vector], synopsis: "Apply divide-and-conquer and Knuth optimisation when their preconditions hold."}
+  - id: "17"
+    slug: greedy-backtracking-search
+    title: Greedy, backtracking, search
+    theme: Algorithms
+    depends_on: ["16"]
+    problems:
+      - {id: "17-01", title: Interval scheduling, kind: SOLVE, difficulty: 3, provides: [], uses: [intro_sort, vector], synopsis: "Select a maximum compatible interval set with a required tie rule."}
+      - {id: "17-02", title: Huffman coding, kind: BUILD, difficulty: 5, provides: [huffman_codec], uses: [priority_queue, string], synopsis: "Build a canonical Huffman encoder and decoder with malformed-stream handling."}
+      - {id: "17-03", title: Constraint puzzles, kind: SOLVE, difficulty: 5, provides: [], uses: [vector], synopsis: "Solve N-queens and Sudoku using tested pruning and deterministic output."}
+      - {id: "17-04", title: Meet in the middle, kind: SOLVE, difficulty: 5, provides: [], uses: [vector, intro_sort], synopsis: "Solve stated exponential-search instances through split enumeration."}
+      - {id: "17-05", title: Branch and bound, kind: SOLVE, difficulty: 5, provides: [], uses: [priority_queue], synopsis: "Search optimisation states with admissible bounds and certificates."}
+      - {id: "17-06", title: huff compressor, kind: TOOL, difficulty: 5, provides: [huff], uses: [huffman_codec, string], synopsis: "Build a streaming Huffman compression CLI with golden binary fixtures."}
+  - id: "18"
+    slug: flow-matching
+    title: Flow and matching
+    theme: Graphs
+    depends_on: ["17"]
+    problems:
+      - {id: "18-01", title: Edmonds-Karp, kind: BUILD, difficulty: 5, provides: [edmonds_karp], uses: [queue, adjacency_list], synopsis: "Implement augmenting-path max flow with residual invariants."}
+      - {id: "18-02", title: Dinic, kind: BUILD, difficulty: 5, provides: [dinic], uses: [queue, adjacency_list], synopsis: "Implement level graphs and blocking flow with scaling tests."}
+      - {id: "18-03", title: Hopcroft-Karp, kind: BUILD, difficulty: 5, provides: [hopcroft_karp], uses: [queue, adjacency_list], synopsis: "Implement bipartite maximum matching with layered augmentation."}
+      - {id: "18-04", title: Minimum cut certificate, kind: SOLVE, difficulty: 4, provides: [], uses: [dinic], synopsis: "Extract and validate a minimum cut after maximum flow."}
+      - {id: "18-05", title: Assignment problem, kind: SOLVE, difficulty: 5, provides: [], uses: [vector], synopsis: "Solve a weighted assignment under the specified cost and tie conventions."}
+  - id: "19"
+    slug: math-geometry
+    title: Math and geometry
+    theme: Algorithms
+    depends_on: ["18"]
+    problems:
+      - {id: "19-01", title: Segmented sieve, kind: BUILD, difficulty: 4, provides: [segmented_sieve], uses: [vector], synopsis: "Generate primes over large intervals within a bounded memory budget."}
+      - {id: "19-02", title: Modular toolkit, kind: BUILD, difficulty: 4, provides: [modint, modular_inverse], uses: [], synopsis: "Implement safe modular arithmetic and inverse operations under explicit preconditions."}
+      - {id: "19-03", title: Matrix exponentiation, kind: BUILD, difficulty: 4, provides: [matrix_power], uses: [vector, modint], synopsis: "Exponentiate square matrices with overflow and identity rules."}
+      - {id: "19-04", title: Geometry pair, kind: SOLVE, difficulty: 5, provides: [], uses: [intro_sort, vector], synopsis: "Return a canonical convex hull and closest pair for degenerate point sets."}
+      - {id: "19-05", title: bigcalc, kind: TOOL, difficulty: 5, provides: [bigcalc], uses: [vector, string, matrix_power], synopsis: "Build a bignum calculation CLI with exact-input diagnostics."}
+  - id: "20"
+    slug: capstones
+    title: Capstones
+    theme: Capstones
+    depends_on: ["19"]
+    problems:
+      - {id: "20-01", title: tinydb, kind: TOOL, difficulty: 5, provides: [tinydb], uses: [btree, string], synopsis: "Build a tiny database with B-tree index and a constrained query parser."}
+      - {id: "20-02", title: Thompson regex, kind: TOOL, difficulty: 5, provides: [regex_nfa], uses: [stack, vector, string], synopsis: "Build a Thompson-NFA regular-expression engine for the stated grammar."}
+      - {id: "20-03", title: Mini VCS, kind: TOOL, difficulty: 5, provides: [mini_vcs], uses: [unordered_map, string], synopsis: "Build a content-addressed version-control CLI with golden workflows."}
+      - {id: "20-04", title: Inverted-index search, kind: TOOL, difficulty: 5, provides: [inverted_index], uses: [trie, unordered_map, priority_queue], synopsis: "Build an indexed search engine with ranked, reproducible results."}
+      - {id: "20-05", title: LZ77 plus Huffman, kind: TOOL, difficulty: 5, provides: [lz77_huffman], uses: [huffman_codec, rolling_hash, vector], synopsis: "Build a layered compressor with round-trip and malformed-input tests."}

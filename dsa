@@ -1,0 +1,692 @@
+#!/usr/bin/env python3
+"""Build and check problems in the DSA Lab curriculum."""
+
+import argparse
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from rich import box
+from rich.console import Console
+from rich.markdown import Markdown
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+
+
+ROOT = Path(__file__).resolve().parent
+BUILD = ROOT / ".dsa-build"
+
+SYMBOLS = {
+    "ok": "✓",
+    "fail": "✗",
+    "wait": "!",
+    "info": "▶",
+}
+
+TONE_STYLES = {
+    "ok": "green",
+    "fail": "red",
+    "wait": "yellow",
+    "info": "cyan",
+}
+
+console = Console(highlight=False, markup=False)
+error_console = Console(stderr=True, highlight=False, markup=False)
+
+
+# ---------------------------------------------------------------------------
+# Output helpers
+# ---------------------------------------------------------------------------
+
+def say(message, tone="info", enabled=False, indent=0):
+    """Print a status message with Rich styling when color is enabled."""
+    symbol = SYMBOLS.get(tone, "•")
+    style = TONE_STYLES.get(tone) if enabled else None
+    console.print(Text(f"{' ' * indent}{symbol} {message}", style=style))
+
+
+def print_output(result):
+    """Print captured stdout and stderr from a subprocess."""
+    if result.stdout:
+        sys.stdout.write(result.stdout)
+
+    if result.stderr:
+        sys.stderr.write(result.stderr)
+
+
+def print_failure_details(expected, actual, stderr):
+    """Show expected/actual output and diagnostics in readable panels."""
+    console.print(
+        Panel(
+            Text(repr(expected)),
+            title="Expected stdout",
+            border_style="red",
+            box=box.ROUNDED,
+        )
+    )
+    if actual is not None:
+        console.print(
+            Panel(
+                Text(repr(actual)),
+                title="Actual stdout",
+                border_style="red",
+                box=box.ROUNDED,
+            )
+        )
+    if stderr:
+        error_console.print(
+            Panel(
+                Text(stderr.rstrip()),
+                title="stderr",
+                border_style="yellow",
+                box=box.ROUNDED,
+            )
+        )
+
+
+# ---------------------------------------------------------------------------
+# Catalog
+# ---------------------------------------------------------------------------
+
+def catalog():
+    """Load the curriculum catalog and index its problems."""
+    data = json.loads(
+        (ROOT / "catalog.json").read_text(encoding="utf-8")
+    )
+
+    groups = {group["id"]: group for group in data["psets"]}
+    problems = {}
+
+    for group in data["psets"]:
+        for problem in group["problems"]:
+            problem["pset"] = groups[group["id"]]
+            problems[problem["id"]] = problem
+
+    return data, problems
+
+
+# ---------------------------------------------------------------------------
+# Compiler
+# ---------------------------------------------------------------------------
+
+def compiler(args):
+    """Resolve the C++ compiler command."""
+    selected = args.compiler or os.environ.get("CXX", "c++")
+    cmd = shlex.split(selected)
+
+    if not cmd or not shutil.which(cmd[0]):
+        raise RuntimeError(f"C++ compiler not found: {selected}")
+
+    return cmd
+
+
+# ---------------------------------------------------------------------------
+# Source discovery
+# ---------------------------------------------------------------------------
+
+def source(problem):
+    """Locate the source file associated with a problem."""
+    ident = problem["id"]
+    group = problem["pset"]
+    chapter = ROOT / f"{group['id']}-{group['slug']}"
+
+    if problem["kind"] == "TOOL":
+        return (
+            chapter
+            / "tools"
+            / f"{ident}-{problem['slug']}"
+            / "main.cpp"
+        )
+
+    if problem["kind"] == "SOLVE":
+        return chapter / "psets" / f"{ident}.cpp"
+
+    return chapter / "tests" / f"{ident}.cpp"
+
+
+# ---------------------------------------------------------------------------
+# Build
+# ---------------------------------------------------------------------------
+
+def build_problem(problem, args, enabled):
+    """Compile a problem and return its executable."""
+    ident = problem["id"]
+    src = source(problem)
+    group = problem["pset"]
+    chapter = ROOT / f"{group['id']}-{group['slug']}"
+
+    if not src.is_file():
+        say("Starter source file is missing", "fail", enabled)
+        console.print(Text(f"    Expected: {src.relative_to(ROOT)}"))
+        return None
+
+    BUILD.mkdir(exist_ok=True)
+
+    exe = BUILD / ident
+    cxx = compiler(args)
+
+    cmd = cxx + [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Wpedantic",
+        "-O0",
+        "-g",
+        f"-I{chapter / 'lib'}",
+        f"-I{ROOT / 'harness'}",
+        str(src),
+        "-o",
+        str(exe),
+    ]
+
+    say(
+        f"Compiling {src.relative_to(ROOT)} with {shlex.join(cxx)}",
+        "info",
+        enabled,
+    )
+
+    if args.verbose:
+        console.print(Text(f"    $ {shlex.join(cmd)}", style="dim"))
+
+    result = subprocess.run(
+        cmd,
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+    )
+
+    print_output(result)
+
+    if result.returncode:
+        say(
+            f"Compilation failed (exit code {result.returncode})",
+            "fail",
+            enabled,
+        )
+        return None
+
+    say("Compilation successful", "ok", enabled)
+
+    return exe
+
+
+# ---------------------------------------------------------------------------
+# Build-only tests
+# ---------------------------------------------------------------------------
+
+def check_build_test(problem, exe, enabled):
+    """Run a build-only test executable."""
+    ident = problem["id"]
+
+    say("Running test executable...", "info", enabled)
+
+    try:
+        proc = subprocess.run(
+            [str(exe)],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+        )
+    except OSError as error:
+        say(f"Could not execute tests: {error}", "fail", enabled)
+        return 1
+
+    if proc.returncode:
+        print_output(proc)
+
+        say(
+            f"Test executable failed (exit code {proc.returncode})",
+            "fail",
+            enabled,
+        )
+        return 1
+
+    if proc.stdout.startswith("No tests registered."):
+        say("No tests have been registered yet", "wait", enabled)
+        group = problem["pset"]
+        chapter = f"{group['id']}-{group['slug']}"
+        console.print(
+            Text(f"    Add TEST_CASE entries to {chapter}/tests/{ident}.cpp")
+        )
+        return 0
+
+    print_output(proc)
+
+    say("Build tests completed successfully", "ok", enabled)
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Golden test cases
+# ---------------------------------------------------------------------------
+
+def cases_path(problem):
+    """Locate the golden test-case file."""
+    ident = problem["id"]
+    group = problem["pset"]
+    chapter = ROOT / f"{group['id']}-{group['slug']}"
+
+    return chapter / "tests" / f"{ident}.json"
+
+
+def check_golden_cases(problem, exe, enabled):
+    """Execute golden test cases and compare actual output."""
+    path = cases_path(problem)
+
+    if not path.is_file():
+        say("No test-case file found yet", "wait", enabled)
+        console.print(Text(f"    Create: {path.relative_to(ROOT)}"))
+        return 0
+
+    cases = json.loads(
+        path.read_text(encoding="utf-8")
+    ).get("cases", [])
+
+    if not cases:
+        say("No golden test cases configured yet", "wait", enabled)
+        console.print(
+            Text("    The program compiled successfully, but no tests were run.")
+        )
+        console.print(Text(f"    Add cases to: {path.relative_to(ROOT)}"))
+        return 0
+
+    total = len(cases)
+    failed = 0
+    results = []
+
+    say(f"Running {total} test case(s)...", "info", enabled)
+
+    for index, case in enumerate(cases, 1):
+        name = case.get("name", f"Case {index}")
+        timeout = case.get("timeout_seconds", 5)
+        case_args = case.get("args", [])
+        env_overrides = case.get("env", {})
+        expected_exit_code = case.get("expected_exit_code", 0)
+        stderr_nonempty = case.get("stderr_nonempty")
+
+        if not isinstance(case_args, list) or not all(
+            isinstance(arg, str) for arg in case_args
+        ):
+            raise ValueError(f"{name}: args must be an array of strings")
+
+        if not isinstance(env_overrides, dict) or not all(
+            isinstance(key, str) and isinstance(value, str)
+            for key, value in env_overrides.items()
+        ):
+            raise ValueError(f"{name}: env must map strings to strings")
+
+        if expected_exit_code != "nonzero" and (
+            not isinstance(expected_exit_code, int)
+            or isinstance(expected_exit_code, bool)
+        ):
+            raise ValueError(
+                f"{name}: expected_exit_code must be an integer or 'nonzero'"
+            )
+
+        if stderr_nonempty is not None and not isinstance(stderr_nonempty, bool):
+            raise ValueError(f"{name}: stderr_nonempty must be a boolean")
+
+        try:
+            environment = os.environ.copy()
+            environment.update(env_overrides)
+            proc = subprocess.run(
+                [str(exe), *case_args],
+                input=case.get("input", ""),
+                text=True,
+                capture_output=True,
+                timeout=timeout,
+                cwd=ROOT,
+                env=environment,
+            )
+
+        except subprocess.TimeoutExpired:
+            failed += 1
+            results.append((name, "FAIL"))
+            console.print(
+                Panel(
+                    f"Timed out after {timeout}s",
+                    title=name,
+                    border_style="red",
+                    box=box.ROUNDED,
+                )
+            )
+            continue
+
+        except OSError as error:
+            failed += 1
+            results.append((name, "FAIL"))
+            console.print(
+                Panel(
+                    Text(str(error)),
+                    title=name,
+                    border_style="red",
+                    box=box.ROUNDED,
+                )
+            )
+            continue
+
+        expected = case.get("expected", "")
+        exit_code_matches = (
+            proc.returncode != 0
+            if expected_exit_code == "nonzero"
+            else proc.returncode == expected_exit_code
+        )
+        stderr_matches = (
+            stderr_nonempty is None
+            or bool(proc.stderr.strip()) == stderr_nonempty
+        )
+
+        if (
+            exit_code_matches
+            and proc.stdout == expected
+            and stderr_matches
+        ):
+            results.append((name, "PASS"))
+            continue
+
+        failed += 1
+        results.append((name, "FAIL"))
+        print_failure_details(expected, proc.stdout, proc.stderr)
+        if not exit_code_matches:
+            expected_status = (
+                "nonzero"
+                if expected_exit_code == "nonzero"
+                else str(expected_exit_code)
+            )
+            console.print(
+                Panel(
+                    f"Exit code: {proc.returncode} (expected {expected_status})",
+                    title=name,
+                    border_style="red",
+                    box=box.ROUNDED,
+                )
+            )
+        if not stderr_matches:
+            expected_stderr = "non-empty" if stderr_nonempty else "empty"
+            console.print(
+                Panel(
+                    f"Expected stderr to be {expected_stderr}",
+                    title=name,
+                    border_style="red",
+                    box=box.ROUNDED,
+                )
+            )
+
+    table = Table(title="Golden test results", box=box.SIMPLE_HEAVY)
+    table.add_column("Case")
+    table.add_column("Result", justify="right")
+
+    for name, result in results:
+        style = "green" if result == "PASS" else "red"
+        table.add_row(name, Text(result, style=style))
+
+    console.print(table)
+
+    passed = total - failed
+
+    say(
+        f"{passed} passed · {failed} failed · {total} total",
+        "fail" if failed else "ok",
+        enabled,
+    )
+
+    return int(failed != 0)
+
+
+# ---------------------------------------------------------------------------
+# Problem checking
+# ---------------------------------------------------------------------------
+
+def check(problem, args, enabled):
+    """Compile and check an individual problem."""
+    ident = problem["id"]
+
+    console.print()
+    say(f"{ident} — {problem['title']}", "info", enabled)
+    console.print(Text(f"    Type: {problem['kind'].title()}"))
+
+    # Compile
+    exe = build_problem(problem, args, enabled)
+
+    if exe is None:
+        return 1
+
+    # Build-only tests
+    if problem["kind"] == "BUILD":
+        return check_build_test(problem, exe, enabled)
+
+    # Golden tests
+    return check_golden_cases(problem, exe, enabled)
+
+
+# ---------------------------------------------------------------------------
+# CLI commands
+# ---------------------------------------------------------------------------
+
+def list_problems(data):
+    """Display each problem set as a Rich table."""
+    console.print()
+
+    for group in data["psets"]:
+        table = Table(
+            title=f"{group['id']} — {group['title']}",
+            box=box.SIMPLE_HEAVY,
+            show_lines=False,
+            expand=True,
+        )
+        table.add_column("ID", style="cyan", no_wrap=True)
+        table.add_column("Kind", style="magenta", no_wrap=True)
+        table.add_column("Problem")
+        table.add_column("Difficulty", justify="right", no_wrap=True)
+
+        for problem in group["problems"]:
+            table.add_row(
+                problem["id"],
+                problem["kind"],
+                problem["title"],
+                f"{problem['difficulty']}/5",
+            )
+
+        console.print(table)
+        console.print()
+
+
+def show_problem(problem_id, problems):
+    """Display a problem statement from its problem-set README."""
+    if problem_id not in problems:
+        raise RuntimeError(
+            f"Unknown problem ID {problem_id!r}; run './dsa list'"
+        )
+
+    group = problems[problem_id]["pset"]
+
+    readme = ROOT / f"{group['id']}-{group['slug']}" / "README.md"
+
+    content = readme.read_text(encoding="utf-8")
+
+    marker = f'<a id="problem-{problem_id}"></a>'
+
+    start = content.find(marker)
+
+    if start < 0:
+        raise RuntimeError(
+            f"Problem {problem_id} is missing from "
+            f"{readme.relative_to(ROOT)}"
+        )
+
+    end = content.find('<a id="problem-', start + len(marker))
+
+    statement = content[
+        start:end if end >= 0 else len(content)
+    ]
+
+    statement = statement[len(marker):].lstrip()
+    console.print(Markdown(statement))
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+def main():
+    parser = argparse.ArgumentParser(
+        prog="dsa",
+        description="DSA Lab problem and test runner",
+        epilog=(
+            "Examples:\n"
+            "  ./dsa list\n"
+            "  ./dsa show 00-01\n"
+            "  ./dsa check 00-01\n"
+            "  ./dsa check all --keep-going\n"
+            "  ./dsa check 00-01 --verbose\n"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+
+    parser.add_argument(
+        "--no-color",
+        action="store_true",
+        help="disable ANSI colors",
+    )
+
+    parser.add_argument(
+        "--compiler",
+        help="C++ compiler command (defaults to $CXX or c++)",
+    )
+
+    sub = parser.add_subparsers(
+        dest="command",
+        required=True,
+    )
+
+    # List
+    sub.add_parser(
+        "list",
+        help="list all available problems",
+    )
+
+    # Show
+    show = sub.add_parser(
+        "show",
+        help="display a problem statement",
+    )
+
+    show.add_argument(
+        "id",
+        help="problem ID",
+    )
+
+    # Check
+    run = sub.add_parser(
+        "check",
+        help="compile and test a problem",
+    )
+
+    run.add_argument(
+        "id",
+        help="problem ID or 'all'",
+    )
+
+    run.add_argument(
+        "--keep-going",
+        action="store_true",
+        help="continue checking after a failure",
+    )
+
+    run.add_argument(
+        "--verbose",
+        action="store_true",
+        help="show compiler commands and additional details",
+    )
+
+    args = parser.parse_args()
+
+    global console, error_console
+    no_color = args.no_color or "NO_COLOR" in os.environ
+    console = Console(no_color=no_color, highlight=False, markup=False)
+    error_console = Console(
+        stderr=True,
+        no_color=no_color,
+        highlight=False,
+        markup=False,
+    )
+
+    try:
+        data, problems = catalog()
+
+        color = (
+            not no_color
+            and sys.stdout.isatty()
+        )
+
+        # List
+        if args.command == "list":
+            list_problems(data)
+            return 0
+
+        # Show
+        if args.command == "show":
+            show_problem(args.id, problems)
+            return 0
+
+        # Select problems
+        if args.id == "all":
+            selected = [
+                problem
+                for group in data["psets"]
+                for problem in group["problems"]
+            ]
+
+        elif args.id in problems:
+            selected = [problems[args.id]]
+
+        else:
+            raise RuntimeError(
+                f"Unknown problem ID {args.id!r}; run './dsa list'"
+            )
+
+        # Check selected problems
+        failures = 0
+        checked = 0
+
+        for problem in selected:
+            result = check(problem, args, color)
+
+            checked += 1
+            failures += result
+
+            if result and not args.keep_going:
+                break
+
+        # Overall summary for multiple problems
+        if len(selected) > 1:
+            passed = checked - failures
+
+            console.print()
+            say(
+                f"Problems checked: {checked}/{len(selected)} "
+                f"· {passed} successful · {failures} failed",
+                "fail" if failures else "ok",
+                color,
+            )
+
+        return int(failures != 0)
+
+    except (
+        OSError,
+        ValueError,
+        RuntimeError,
+        subprocess.TimeoutExpired,
+    ) as error:
+
+        say(f"Error: {error}", "fail", False)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,4 @@
+/build/
+/.dsa-build/
+*.o
+*.out

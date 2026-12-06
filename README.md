@@ -1,0 +1,97 @@
+# DSA Lab
+
+A C++20 practice workspace generated from `CURRICULUM.yaml` (144 problems).
+
+The `dsa` CLI uses Rich for formatted terminal output. Install its Python
+dependency once with:
+
+```sh
+python -m pip install -r requirements.txt
+```
+
+## Commands
+
+```sh
+./dsa list
+./dsa show 02-02
+./dsa check 02-02
+./dsa check all --keep-going
+```
+
+`dsa check ID` compiles only the selected problem. BUILD problems use a C++ test
+translation unit in `<NN>-<chapter>/tests/ID.cpp`; SOLVE problems use the solution at
+`<NN>-<chapter>/psets/<ID>.cpp` and golden cases in `<NN>-<chapter>/tests/<ID>.json`; TOOL problems
+use `<NN>-<chapter>/tools/ID-name/main.cpp` and golden cases in
+`<NN>-<chapter>/tests/ID.json`. A successful
+compile with no registered cases is reported as `EMPTY`, never as a test pass.
+The runner uses `$CXX` (default `c++`) and C++20. Use `--compiler 'clang++'` to
+choose another compiler, or `--no-color` to disable terminal colors.
+Problem lists, statements, and test summaries are formatted with Rich; color
+is disabled automatically when output is redirected.
+
+## Problem contracts
+
+Each chapter README is the authoritative specification for its problems. It
+defines what to build, the public interfaces or command behavior, relevant
+edge-case rules, and a concrete example. For SOLVE and TOOL problems, JSON
+golden cases compare standard output byte-for-byte, including the final
+newline. For BUILD problems, the example describes observable behavior to
+assert in the C++ test file.
+
+## Adding tests
+
+For BUILD problems, include `test.hpp` and the public headers listed in the
+statement, then write named cases:
+
+```cpp
+#include "test.hpp"
+#include <dsa/02-01-array.hpp>
+
+TEST_CASE("empty array has the requested extent") {
+    dsa::array<int, 2> values{};
+    REQUIRE_EQ(values.size(), 2);
+}
+```
+
+`REQUIRE` and `REQUIRE_EQ` stop the current case on failure and print its file
+and line. The runner prints a colored PASS/FAIL summary in an interactive
+terminal. For SOLVE and TOOL problems, add named JSON cases, for example:
+
+```json
+{
+  "cases": [
+    {"name": "empty input", "input": "", "expected": ""}
+  ]
+}
+```
+
+Golden stdout comparison is byte-for-byte, including newlines. Cases may set
+`args` (command-line arguments), `env` (environment overrides),
+`expected_exit_code` (an integer or `"nonzero"`), and `stderr_nonempty` to test
+error paths. Optional `timeout_seconds` sets a per-case timeout.
+
+## Layout
+
+- `<NN>-<chapter>/README.md`: all descriptions and statements for that chapter.
+- `<NN>-<chapter>/psets/`: standalone SOLVE starters.
+- `<NN>-<chapter>/tests/`: C++ unit tests and all SOLVE/TOOL stdin/stdout golden cases.
+- `<NN>-<chapter>/tools/`: standalone tool starters.
+- `<NN>-<chapter>/lib/dsa/`: public headers for that chapter's data structures and algorithms.
+- `harness/`: test macros and `Tracked`, a value type that counts copy/move and
+  lifetime operations.
+- `scripts/bootstrap.py`: regenerates the initial scaffold from the curriculum.
+
+`./dsa check ID` is the acceptance check for an individual problem: it compiles
+the relevant starter and runs its registered tests. A problem with no
+registered cases is reported as `EMPTY`, not as a pass. The chapter README
+contains any problem-specific requirements; this root README describes only
+the shared runner and test workflow.
+
+## Optional CMake setup
+
+```sh
+cmake -S . -B build -G Ninja
+cmake --build build
+```
+
+The `dsa` command compiles each selected problem directly, so CMake is optional.

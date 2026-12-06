@@ -1,0 +1,9 @@
+{
+  "cases": [
+    {
+      "name": "swap reports move operations",
+      "input": "7 42\n",
+      "expected": "first=42\nsecond=7\ncopy-constructions=0\nmove-constructions=1\ncopy-assignments=0\nmove-assignments=2\n"
+    }
+  ]
+}

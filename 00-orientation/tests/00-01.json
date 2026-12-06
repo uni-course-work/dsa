@@ -1,0 +1,9 @@
+{
+  "cases": [
+    {
+      "name": "available C++20 compiler",
+      "input": "",
+      "expected": "C++20: available\n"
+    }
+  ]
+}
