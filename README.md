@@ -90,8 +90,13 @@ the shared runner and test workflow.
 ## Optional CMake setup
 
 ```sh
-cmake -S . -B build -G Ninja
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++
 cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
-The `dsa` command compiles each selected problem directly, so CMake is optional.
+This builds and registers each native C++ test in the chapter `tests/`
+directories. The `dsa` command remains available for checking individual
+problems, including SOLVE and TOOL problems with JSON golden cases. CMake
+exports `compile_commands.json` for clangd, and the workspace settings point
+the clangd extension to the `build/` directory.

@@ -236,16 +236,6 @@ def check_build_test(problem, exe, enabled):
         say(f"Could not execute tests: {error}", "fail", enabled)
         return 1
 
-    if proc.returncode:
-        print_output(proc)
-
-        say(
-            f"Test executable failed (exit code {proc.returncode})",
-            "fail",
-            enabled,
-        )
-        return 1
-
     if proc.stdout.startswith("No tests registered."):
         say("No tests have been registered yet", "wait", enabled)
         group = problem["pset"]
@@ -255,9 +245,73 @@ def check_build_test(problem, exe, enabled):
         )
         return 0
 
-    print_output(proc)
+    results = []
+    failure_details = {}
+    pending_failure = None
+    lines = proc.stdout.splitlines()
 
-    say("Build tests completed successfully", "ok", enabled)
+    for line in lines:
+        if line.startswith("PASS\t"):
+            results.append((line[len("PASS\t"):], "PASS"))
+            pending_failure = None
+        elif line.startswith("FAIL\t"):
+            name = line[len("FAIL\t"):]
+            results.append((name, "FAIL"))
+            failure_details[name] = []
+            pending_failure = name
+        elif pending_failure is not None and line.startswith("      "):
+            failure_details[pending_failure].append(line.strip())
+        elif line.startswith("SUMMARY\t"):
+            continue
+
+    for name, detail_lines in failure_details.items():
+        if detail_lines:
+            console.print(
+                Panel(
+                    Text("\n".join(detail_lines)),
+                    title=name,
+                    border_style="red",
+                    box=box.ROUNDED,
+                )
+            )
+
+    if proc.stderr:
+        error_console.print(
+            Panel(
+                Text(proc.stderr.rstrip()),
+                title="stderr",
+                border_style="yellow",
+                box=box.ROUNDED,
+            )
+        )
+
+    if results:
+        table = Table(title="Build test results", box=box.SIMPLE_HEAVY)
+        table.add_column("Case")
+        table.add_column("Result", justify="right")
+
+        for name, result in results:
+            style = "green" if result == "PASS" else "red"
+            table.add_row(name, Text(result, style=style))
+
+        console.print(table)
+
+    failed = sum(result == "FAIL" for _, result in results)
+    passed = len(results) - failed
+
+    if proc.returncode or failed:
+        say(
+            f"{passed} passed · {failed} failed · {len(results)} total",
+            "fail",
+            enabled,
+        )
+        return 1
+
+    say(
+        f"{passed} passed · {failed} failed · {len(results)} total",
+        "ok",
+        enabled,
+    )
     return 0
 
 
