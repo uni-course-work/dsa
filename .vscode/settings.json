@@ -1,5 +1,52 @@
 {
-    "clangd.arguments": [
-        "--compile-commands-dir=${workspaceFolder}/build"
-    ]
+  "clangd.arguments": [
+    "--compile-commands-dir=${workspaceFolder}/build"
+  ],
+  "editor.indentSize": 2,
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "editor.detectIndentation": false,
+  "workbench.iconTheme": "material-icon-theme",
+  "[c]": {
+    "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd",
+    "editor.formatOnSave": true
+  },
+  "[cpp]": {
+    "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd",
+    "editor.formatOnSave": true
+  },
+  "material-icon-theme.folders.customClones": [
+    {
+      "name": "folder-module-done",
+      "base": "tasks",
+      "color": "green-500",
+      "folderNames": [
+        "00-orientation",
+        "01-raw-memory-lifetime"
+      ]
+    }
+  ],
+  "material-icon-theme.folders.associations": {
+    "02-arrays-dynamic-arrays" : "tasks",
+    "03-linked-lists": "tasks",
+    "04-stacks-queues-deques": "tasks",
+    "05-sorting": "tasks",
+    "06-searching-selection": "tasks",
+    "07-hashing": "tasks",
+    "08-heaps-priority-queues": "tasks",
+    "09-binary-trees-bst": "tasks",
+    "10-balanced-ordered-structures": "tasks",
+    "11-range-queries-augmentation": "tasks",
+    "12-strings-tries": "tasks",
+    "13-graph-foundations": "tasks",
+    "14-shortest-paths-spanning-trees": "tasks",
+    "15-dynamic-programming-i": "tasks",
+    "16-dynamic-programming-ii": "tasks",
+    "17-greedy-backtracking-search": "tasks",
+    "18-flow-matching": "tasks",
+    "19-math-geometry": "tasks",
+    "20-capstones": "tasks",
+    "harness": "benchmark",
+    "psets": "tasks"
+  }
 }
