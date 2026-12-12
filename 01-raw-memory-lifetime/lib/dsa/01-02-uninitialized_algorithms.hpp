@@ -28,7 +28,7 @@ template <typename T> constexpr void destroy_at(T *p) {
 template <typename ForwardIt>
 constexpr void destroy(ForwardIt first, ForwardIt last) {
   for (auto itr = first; itr != last; ++itr) {
-    destroy_at(std::addressof(*itr));
+    dsa::destroy_at(std::addressof(*itr));
   }
 }
 template <typename inputIt, typename NoThrowForwardIt>
@@ -37,13 +37,13 @@ NoThrowForwardIt uninitialized_copy(inputIt first, inputIt last,
   auto current = out_first;
   try {
     for (auto itr = first; itr != last; ++itr) {
-      construct_at(std::addressof(*current), *itr);
+      dsa::construct_at(std::addressof(*current), *itr);
       ++current;
     }
   } catch (...) {
     while (current != out_first) {
       --current;
-      destroy_at(std::addressof(*current));
+      dsa::destroy_at(std::addressof(*current));
     }
     throw;
   }
@@ -56,13 +56,13 @@ NoThrowForwardIt uninitialized_move(inputIt first, inputIt last,
   auto current = out_first;
   try {
     for (auto itr = first; itr != last; ++itr) {
-      construct_at(std::addressof(*current), std::move(*itr));
+      dsa::construct_at(std::addressof(*current), std::move(*itr));
       ++current;
     }
   } catch (...) {
     while (current != out_first) {
       --current;
-      destroy_at(std::addressof(*current));
+      dsa::destroy_at(std::addressof(*current));
     }
     throw;
   }
@@ -74,13 +74,13 @@ void uninitialized_fill(NoThrowForwardIt first, NoThrowForwardIt last,
   auto current = first;
   try {
     for (auto itr = first; itr != last; ++itr) {
-      construct_at(std::addressof(*current), value);
+      dsa::construct_at(std::addressof(*current), value);
       ++current;
     }
   } catch (...) {
     while (current != first) {
       --current;
-      destroy_at(std::addressof(*current));
+      dsa::destroy_at(std::addressof(*current));
     }
     throw;
   }

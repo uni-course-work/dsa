@@ -85,10 +85,10 @@ public:
   }
 
   constexpr reference at(size_type) {
-    throw std::out_of_range("index out of range for array");
+    throw std::out_of_range("dsa::array index out of range");
   }
   constexpr const_reference at(size_type) const {
-    throw std::out_of_range("index out of range for array");
+    throw std::out_of_range("dsa::array index out of range");
   };
 
   constexpr pointer data() noexcept { return nullptr; };
@@ -104,25 +104,25 @@ public:
 };
 template <std::size_t I, typename T, std::size_t N>
 constexpr T &get(array<T, N> &a) noexcept {
-  static_assert(I < N, "array index out of bounds");
+  static_assert(I < N, "dsa::array index out of range");
   return a[I];
 }
 
 template <std::size_t I, typename T, std::size_t N>
 constexpr const T &get(const array<T, N> &a) noexcept {
-  static_assert(I < N, "array index out of bounds");
+  static_assert(I < N, "dsa::array index out of range");
   return a[I];
 }
 
 template <std::size_t I, typename T, std::size_t N>
 constexpr T &&get(array<T, N> &&a) noexcept {
-  static_assert(I < N, "array index out of bounds");
+  static_assert(I < N, "dsa::array index out of range");
   return std::move(a[I]);
 }
 
 template <std::size_t I, typename T, std::size_t N>
 constexpr const T &&get(const array<T, N> &&a) noexcept {
-  static_assert(I < N, "array index out of bounds");
+  static_assert(I < N, "dsa::array index out of range");
   return std::move(a[I]);
 }
 } // namespace dsa
@@ -133,7 +133,7 @@ struct tuple_size<dsa::array<T, N>> : integral_constant<size_t, N> {};
 
 template <size_t I, typename T, std::size_t N>
 struct tuple_element<I, dsa::array<T, N>> {
-  static_assert(I < N, "dsa::array index out of bounds");
+  static_assert(I < N, "dsa::array index out of range");
   using type = T;
 };
 } // namespace std

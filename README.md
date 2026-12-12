@@ -87,6 +87,10 @@ registered cases is reported as `EMPTY`, not as a pass. The chapter README
 contains any problem-specific requirements; this root README describes only
 the shared runner and test workflow.
 
+The `dsa` runner and CMake add every chapter's `lib/` directory to the compiler
+include path, so a chapter can include a dependency from another chapter with
+its public header path, such as `#include <dsa/01-03-arena_allocator.hpp>`.
+
 ## Optional CMake setup
 
 ```sh
