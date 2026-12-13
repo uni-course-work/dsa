@@ -32,6 +32,15 @@ public:
   using const_reverse_iterator = std::reverse_iterator<const_iterator>;
   using alloc_traits = std::allocator_traits<Allocator>;
 
+  static constexpr auto POCCA = std::allocator_traits<
+      Allocator>::propagate_on_container_copy_assignment::value;
+  static constexpr auto POCMA = std::allocator_traits<
+      Allocator>::propagate_on_container_move_assignment::value;
+  static constexpr auto POCS =
+      std::allocator_traits<Allocator>::propagate_on_container_swap::value;
+  static constexpr auto IAE =
+      std::allocator_traits<Allocator>::is_always_equal::value;
+  
   vector() noexcept(noexcept(Allocator())) {}
   explicit vector(const Allocator &alloc) noexcept : alloc_{alloc} {}
   explicit vector(size_type count, const Allocator &alloc = Allocator())
@@ -98,8 +107,7 @@ public:
 
   vector &operator=(const vector &other) {
     if (this != &other) {
-      if constexpr (alloc_traits::propagate_on_container_copy_assignment::
-                        value) {
+      if constexpr (POCCA) {
         if (alloc_ != other.alloc_) {
           clear();
           if (data_) {
@@ -127,12 +135,9 @@ public:
     }
     return *this;
   }
-  vector &operator=(vector &&other) noexcept(
-      alloc_traits::propagate_on_container_move_assignment::value ||
-      alloc_traits::is_always_equal::value) {
+  vector &operator=(vector &&other) noexcept(POCMA || IAE) {
     if (this != &other) {
-      if constexpr (alloc_traits::propagate_on_container_move_assignment::
-                        value) {
+      if constexpr (POCMA) {
         clear();
         if (data_) {
           alloc_traits::deallocate(alloc_, data_, capacity_);
@@ -256,11 +261,12 @@ public:
     return begin() + idx;
   }
 
-  void swap(vector &other) noexcept(
-      alloc_traits::propagate_on_container_swap::value ||
-      alloc_traits::is_always_equal::value) {
+  void swap(vector &other) noexcept(POCS || IAE) {
     using std::swap;
-    if constexpr (alloc_traits::propagate_on_container_swap::value) {
+    if (this == &other) {
+      return;
+    }
+    if constexpr (POCS) {
       swap(alloc_, other.alloc_);
     }
     swap(data_, other.data_);
