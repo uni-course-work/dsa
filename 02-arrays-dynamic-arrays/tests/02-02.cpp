@@ -4,6 +4,7 @@
 #include <dsa/01-05-dsa_allocator.hpp>
 #include <dsa/02-02-vector.hpp>
 
+#include <compare>
 #include <iterator>
 #include <list>
 #include <stdexcept>
@@ -205,6 +206,25 @@ TEST_CASE("vector: default, allocator, size, fill, and range constructors") {
   REQUIRE_EQ(from_init.size(), 3u);
   REQUIRE_EQ(from_init.front(), 1);
   REQUIRE_EQ(from_init.back(), 3);
+}
+
+TEST_CASE("vector: equality and three-way lexicographical comparison") {
+  dsa::vector<int> values{1, 2};
+  dsa::vector<int> equal{1, 2};
+  dsa::vector<int> prefix{1};
+  dsa::vector<int> greater{1, 3};
+  dsa::vector<int> smaller{0, 9};
+
+  REQUIRE(values == equal);
+  REQUIRE((values <=> equal) == std::strong_ordering::equal);
+  REQUIRE(values != prefix);
+  REQUIRE(prefix < values);
+  REQUIRE((prefix <=> values) == std::strong_ordering::less);
+  REQUIRE(values < greater);
+  REQUIRE(greater > values);
+  REQUIRE((values <=> greater) == std::strong_ordering::less);
+  REQUIRE(values > smaller);
+  REQUIRE((values <=> smaller) == std::strong_ordering::greater);
 }
 
 TEST_CASE(

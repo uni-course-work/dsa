@@ -18,41 +18,41 @@ public:
   using const_pointer = const T *;
   using iterator = T *;
   using const_iterator = const T *;
-  T elems_[N];
+  T data_[N];
 
   constexpr reference operator[](size_type pos) noexcept {
-    return elems_[pos];
+    return data_[pos];
   };
   constexpr const_reference operator[](size_type pos) const noexcept {
-    return elems_[pos];
+    return data_[pos];
   };
 
   constexpr reference at(size_type pos) {
     if (pos >= N) {
-      throw std::out_of_range("index out of range for array");
+      throw std::out_of_range("dsa::array index out of range");
     }
-    return elems_[pos];
+    return data_[pos];
   };
   constexpr const_reference at(size_type pos) const {
     if (pos >= N) {
-      throw std::out_of_range("index out of range for array");
+      throw std::out_of_range("dsa::array index out of range");
     }
-    return elems_[pos];
+    return data_[pos];
   };
 
-  constexpr reference front() noexcept { return elems_[0]; };
-  constexpr const_reference front() const noexcept { return elems_[0]; };
+  constexpr reference front() noexcept { return data_[0]; };
+  constexpr const_reference front() const noexcept { return data_[0]; };
 
-  constexpr reference back() noexcept { return elems_[N - 1]; };
-  constexpr const_reference back() const noexcept { return elems_[N - 1]; };
+  constexpr reference back() noexcept { return data_[N - 1]; };
+  constexpr const_reference back() const noexcept { return data_[N - 1]; };
 
-  constexpr pointer data() noexcept { return elems_; };
-  constexpr const_pointer data() const noexcept { return elems_; };
+  constexpr pointer data() noexcept { return data_; };
+  constexpr const_pointer data() const noexcept { return data_; };
 
-  constexpr iterator begin() noexcept { return elems_; };
-  constexpr const_iterator begin() const noexcept { return elems_; };
-  constexpr iterator end() noexcept { return elems_ + N; };
-  constexpr const_iterator end() const noexcept { return elems_ + N; };
+  constexpr iterator begin() noexcept { return data_; };
+  constexpr const_iterator begin() const noexcept { return data_; };
+  constexpr iterator end() noexcept { return data_ + N; };
+  constexpr const_iterator end() const noexcept { return data_ + N; };
 
   constexpr size_type size() const noexcept { return N; };
   constexpr bool empty() const noexcept { return N == 0; };

@@ -27,8 +27,7 @@ public:
   static constexpr std::size_t extent = Extent;
 
   constexpr span() noexcept
-    requires(Extent == 0 || Extent == dynamic_extent)
-  {}
+    requires(Extent == 0 || Extent == dynamic_extent) = default;
   constexpr span(const span &) noexcept = default;
   constexpr span &operator=(const span &) noexcept = default;
   constexpr explicit(Extent != dynamic_extent)
@@ -124,22 +123,22 @@ public:
     }
   }
 
-  template <typename U, std::size_t OtherExtent>
-    requires((Extent == dynamic_extent || OtherExtent == dynamic_extent ||
-              Extent == OtherExtent) &&
+  template <typename U, std::size_t RhsExtent>
+    requires((Extent == dynamic_extent || RhsExtent == dynamic_extent ||
+              Extent == RhsExtent) &&
              std::is_convertible_v<U (*)[], element_type (*)[]>)
-  constexpr explicit(Extent != dynamic_extent && OtherExtent == dynamic_extent)
-      span(const span<U, OtherExtent> &other) noexcept(Extent ==
+  constexpr explicit(Extent != dynamic_extent && RhsExtent == dynamic_extent)
+      span(const span<U, RhsExtent> &rhs) noexcept(Extent ==
                                                        dynamic_extent) {
     if constexpr (Extent != dynamic_extent) {
-      if (Extent != other.size()) {
+      if (Extent != rhs.size()) {
         throw std::invalid_argument(
             "dsa::span mismatch between Extent and count");
       }
     }
-    data_ = other.data();
+    data_ = rhs.data();
     if constexpr (Extent == dynamic_extent) {
-      size_ = other.size();
+      size_ = rhs.size();
     }
   }
 
@@ -195,9 +194,9 @@ public:
   template <std::size_t Count>
   [[nodiscard]] constexpr span<element_type, Count> first() const {
     if constexpr (Extent != dynamic_extent) {
-      static_assert(Count <= Extent, "dsa::span::first Count out of range");
+      static_assert(Count <= Extent, "dsa::span first Count out of range");
     } else if (Count > size()) {
-      throw std::out_of_range("dsa::span::first count out of range");
+      throw std::out_of_range("dsa::span first count out of range");
     }
     return span<element_type, Count>(data_, Count);
   }
@@ -205,9 +204,9 @@ public:
   template <std::size_t Count>
   [[nodiscard]] constexpr span<element_type, Count> last() const {
     if constexpr (Extent != dynamic_extent) {
-      static_assert(Count <= Extent, "dsa::span::last Count out of range");
+      static_assert(Count <= Extent, "dsa::span last Count out of range");
     } else if (Count > size()) {
-      throw std::out_of_range("dsa::span::last count out of range");
+      throw std::out_of_range("dsa::span last count out of range");
     }
     return span<element_type, Count>(data_ + (size() - Count), Count);
   }
@@ -215,9 +214,9 @@ public:
   template <std::size_t Offset, std::size_t Count = dynamic_extent>
   [[nodiscard]] constexpr auto subspan() const {
     if constexpr (Extent != dynamic_extent) {
-      static_assert(Offset <= Extent, "dsa::span::subspan Offset out of range");
+      static_assert(Offset <= Extent, "dsa::span subspan Offset out of range");
       static_assert(Count == dynamic_extent || Count <= Extent - Offset,
-                    "dsa::span::subspan Count out of range");
+                    "dsa::span subspan Count out of range");
     } else {
       if (Offset > size() ||
           (Count != dynamic_extent && Count > size() - Offset)) {

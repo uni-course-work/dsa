@@ -4,6 +4,7 @@
 #include "dsa/01-05-dsa_allocator.hpp"
 #include <algorithm>
 #include <cassert>
+#include <compare>
 #include <concepts>
 #include <initializer_list>
 #include <iterator>
@@ -18,30 +19,26 @@ template <typename T, typename Allocator = dsa_allocator<T>> class vector {
 public:
   using value_type = T;
   using allocator_type = Allocator;
-  using size_type = typename std::allocator_traits<Allocator>::size_type;
-  using difference_type =
-      typename std::allocator_traits<Allocator>::difference_type;
+  using alloc_traits = std::allocator_traits<Allocator>;
+  using size_type = typename alloc_traits::size_type;
+  using difference_type = typename alloc_traits::difference_type;
   using reference = value_type &;
   using const_reference = const value_type &;
-  using pointer = typename std::allocator_traits<Allocator>::pointer;
-  using const_pointer =
-      typename std::allocator_traits<Allocator>::const_pointer;
+  using pointer = typename alloc_traits::pointer;
+  using const_pointer = typename alloc_traits::const_pointer;
   using iterator = pointer;
   using const_iterator = const_pointer;
   using reverse_iterator = std::reverse_iterator<iterator>;
   using const_reverse_iterator = std::reverse_iterator<const_iterator>;
-  using alloc_traits = std::allocator_traits<Allocator>;
 
-  static constexpr auto POCCA = std::allocator_traits<
-      Allocator>::propagate_on_container_copy_assignment::value;
-  static constexpr auto POCMA = std::allocator_traits<
-      Allocator>::propagate_on_container_move_assignment::value;
-  static constexpr auto POCS =
-      std::allocator_traits<Allocator>::propagate_on_container_swap::value;
-  static constexpr auto IAE =
-      std::allocator_traits<Allocator>::is_always_equal::value;
-  
-  vector() noexcept(noexcept(Allocator())) {}
+  static constexpr auto POCCA =
+      alloc_traits::propagate_on_container_copy_assignment::value;
+  static constexpr auto POCMA =
+      alloc_traits::propagate_on_container_move_assignment::value;
+  static constexpr auto POCS = alloc_traits::propagate_on_container_swap::value;
+  static constexpr auto IAE = alloc_traits::is_always_equal::value;
+
+  vector() noexcept(noexcept(Allocator())) = default;
   explicit vector(const Allocator &alloc) noexcept : alloc_{alloc} {}
   explicit vector(size_type count, const Allocator &alloc = Allocator())
       : size_{count}, capacity_{count}, alloc_{alloc} {
@@ -73,31 +70,31 @@ public:
       : size_{init.size()}, capacity_{init.size()}, alloc_{alloc} {
     allocate_and_init(init.begin(), init.end());
   };
-  vector(const vector &other)
-      : size_{other.size_}, capacity_{other.size_},
+  vector(const vector &rhs)
+      : size_{rhs.size_}, capacity_{rhs.size_},
         alloc_{
-            alloc_traits::select_on_container_copy_construction(other.alloc_)} {
-    allocate_and_init(other.begin(), other.end());
+            alloc_traits::select_on_container_copy_construction(rhs.alloc_)} {
+    allocate_and_init(rhs.begin(), rhs.end());
   };
-  vector(const vector &other, const Allocator &alloc)
-      : size_{other.size_}, capacity_{other.size_}, alloc_{alloc} {
-    allocate_and_init(other.begin(), other.end());
+  vector(const vector &rhs, const Allocator &alloc)
+      : size_{rhs.size_}, capacity_{rhs.size_}, alloc_{alloc} {
+    allocate_and_init(rhs.begin(), rhs.end());
   };
-  vector(vector &&other) noexcept
-      : data_{std::exchange(other.data_, nullptr)},
-        size_{std::exchange(other.size_, 0)},
-        capacity_{std::exchange(other.capacity_, 0)},
-        alloc_{std::move(other.alloc_)} {};
-  vector(vector &&other, const Allocator &alloc) : alloc_{alloc} {
-    if (other.alloc_ == alloc) {
-      size_ = std::exchange(other.size_, 0);
-      capacity_ = std::exchange(other.capacity_, 0);
-      data_ = std::exchange(other.data_, nullptr);
+  vector(vector &&rhs) noexcept
+      : data_{std::exchange(rhs.data_, nullptr)},
+        size_{std::exchange(rhs.size_, 0)},
+        capacity_{std::exchange(rhs.capacity_, 0)},
+        alloc_{std::move(rhs.alloc_)} {};
+  vector(vector &&rhs, const Allocator &alloc) : alloc_{alloc} {
+    if (rhs.alloc_ == alloc) {
+      size_ = std::exchange(rhs.size_, 0);
+      capacity_ = std::exchange(rhs.capacity_, 0);
+      data_ = std::exchange(rhs.data_, nullptr);
     } else {
-      size_ = capacity_ = other.size_;
+      size_ = capacity_ = rhs.size_;
       if (size_ > 0) {
         allocation_guard guard(alloc_, size_);
-        dsa::uninitialized_move(other.begin(), other.end(), guard.ptr);
+        dsa::uninitialized_move(rhs.begin(), rhs.end(), guard.ptr);
         guard.constructed = size_;
         data_ = guard.release();
       }
@@ -105,63 +102,65 @@ public:
   }
   ~vector() noexcept { destroy_and_deallocate(); };
 
-  vector &operator=(const vector &other) {
-    if (this != &other) {
-      if constexpr (POCCA) {
-        if (alloc_ != other.alloc_) {
-          clear();
-          if (data_) {
-            alloc_traits::deallocate(alloc_, data_, capacity_);
-            data_ = nullptr;
-            capacity_ = 0;
-          }
-        }
-        alloc_ = other.alloc_;
-      }
-      if (capacity_ >= other.size_) {
+  vector &operator=(const vector &rhs) {
+    if (this == &rhs) {
+      return *this;
+    }
+    if constexpr (POCCA) {
+      if (alloc_ != rhs.alloc_) {
         clear();
-        if (other.size_ > 0) {
-          dsa::uninitialized_copy(other.begin(), other.end(), data_);
-          size_ = other.size_;
+        if (data_) {
+          alloc_traits::deallocate(alloc_, data_, capacity_);
+          data_ = nullptr;
+          capacity_ = 0;
         }
-      } else {
-        allocation_guard guard(alloc_, other.size_);
-        dsa::uninitialized_copy(other.begin(), other.end(), guard.ptr);
-        guard.constructed = other.size_;
-        destroy_and_deallocate();
-        data_ = guard.release();
-        size_ = capacity_ = other.size_;
       }
+      alloc_ = rhs.alloc_;
+    }
+    if (capacity_ >= rhs.size_) {
+      clear();
+      if (rhs.size_ > 0) {
+        dsa::uninitialized_copy(rhs.begin(), rhs.end(), data_);
+        size_ = rhs.size_;
+      }
+    } else {
+      allocation_guard guard(alloc_, rhs.size_);
+      dsa::uninitialized_copy(rhs.begin(), rhs.end(), guard.ptr);
+      guard.constructed = rhs.size_;
+      destroy_and_deallocate();
+      data_ = guard.release();
+      size_ = capacity_ = rhs.size_;
     }
     return *this;
   }
-  vector &operator=(vector &&other) noexcept(POCMA || IAE) {
-    if (this != &other) {
-      if constexpr (POCMA) {
-        clear();
-        if (data_) {
-          alloc_traits::deallocate(alloc_, data_, capacity_);
-        }
-        data_ = std::exchange(other.data_, nullptr);
-        size_ = std::exchange(other.size_, 0);
-        capacity_ = std::exchange(other.capacity_, 0);
-        alloc_ = std::move(other.alloc_);
-      } else if (alloc_ == other.alloc_) {
-        clear();
-        if (data_) {
-          alloc_traits::deallocate(alloc_, data_, capacity_);
-        }
-        data_ = std::exchange(other.data_, nullptr);
-        size_ = std::exchange(other.size_, 0);
-        capacity_ = std::exchange(other.capacity_, 0);
-      } else {
-        clear();
-        reserve(other.size_);
-        if (other.size_ > 0) {
-          dsa::uninitialized_move(other.begin(), other.end(), data_);
-        }
-        size_ = other.size_;
+  vector &operator=(vector &&rhs) noexcept(POCMA || IAE) {
+    if (this == &rhs) {
+      return *this;
+    }
+    if constexpr (POCMA) {
+      clear();
+      if (data_) {
+        alloc_traits::deallocate(alloc_, data_, capacity_);
       }
+      data_ = std::exchange(rhs.data_, nullptr);
+      size_ = std::exchange(rhs.size_, 0);
+      capacity_ = std::exchange(rhs.capacity_, 0);
+      alloc_ = std::move(rhs.alloc_);
+    } else if (alloc_ == rhs.alloc_) {
+      clear();
+      if (data_) {
+        alloc_traits::deallocate(alloc_, data_, capacity_);
+      }
+      data_ = std::exchange(rhs.data_, nullptr);
+      size_ = std::exchange(rhs.size_, 0);
+      capacity_ = std::exchange(rhs.capacity_, 0);
+    } else {
+      clear();
+      reserve(rhs.size_);
+      if (rhs.size_ > 0) {
+        dsa::uninitialized_move(rhs.begin(), rhs.end(), data_);
+      }
+      size_ = rhs.size_;
     }
     return *this;
   }
@@ -178,9 +177,9 @@ public:
   }
 
   allocator_type get_allocator() const noexcept { return alloc_; };
-  reference operator[](size_type pos) noexcept { return *(data_ + pos); }
+  reference operator[](size_type pos) noexcept { return data_[pos]; }
   const_reference operator[](size_type pos) const noexcept {
-    return *(data_ + pos);
+    return data_[pos];
   };
   reference at(size_type pos) {
     check_index(pos);
@@ -190,10 +189,10 @@ public:
     check_index(pos);
     return data_[pos];
   };
-  reference front() noexcept { return *data_; }
-  const_reference front() const noexcept { return *data_; }
-  reference back() noexcept { return *(data_ + (size_ - 1)); }
-  const_reference back() const noexcept { return *(data_ + (size_ - 1)); }
+  reference front() noexcept { return data_[0]; }
+  const_reference front() const noexcept { return data_[0]; }
+  reference back() noexcept { return data_[size_ - 1]; }
+  const_reference back() const noexcept { return data_[size_ - 1]; }
   T *data() noexcept { return data_; }
   const T *data() const noexcept { return data_; }
 
@@ -224,12 +223,22 @@ public:
     return alloc_traits::max_size(alloc_);
   };
   size_type capacity() const noexcept { return capacity_; };
-  void reserve(size_type new_cap) { reallocate(new_cap); };
-
-  void clear() noexcept {
-    while (!empty()) {
-      pop_back();
+  void reserve(size_type new_cap) {
+    if (new_cap <= capacity_) {
+      return;
     }
+    allocation_guard guard(alloc_, new_cap);
+    if (size_ > 0) {
+      uninitialized_relocate(data_, data_ + size_, guard.ptr);
+      guard.constructed = size_;
+    }
+    destroy_and_deallocate();
+    data_ = std::move(guard.release());
+    capacity_ = new_cap;
+  };
+  void clear() noexcept {
+    dsa::destroy(data_, data_ + size_);
+    size_ = 0;
   }
   template <typename... Args> reference emplace_back(Args &&...args) {
     return *iterator_insert(cend(), std::forward<Args>(args)...);
@@ -239,7 +248,8 @@ public:
 
   void pop_back() noexcept {
     assert(!empty());
-    dsa::destroy_at(data_ + --size_); // destory size_ - 1 and decrement size_
+    --size_;
+    dsa::destroy_at(data_ + size_);
   }
   iterator insert(const_iterator pos, const T &value) {
     return iterator_insert(pos, value);
@@ -256,22 +266,20 @@ public:
     size_type idx = static_cast<size_type>(pos - begin());
     check_index(idx);
     std::move(data_ + idx + 1, data_ + size_, data_ + idx);
+    // conceptually (i = idx; i < size - 1; ++i) data_[i] = move(data[i +1])
     dsa::destroy_at(data_ + size_ - 1);
     --size_;
     return begin() + idx;
   }
 
-  void swap(vector &other) noexcept(POCS || IAE) {
+  void swap(vector &rhs) noexcept(POCS || IAE) {
     using std::swap;
-    if (this == &other) {
-      return;
-    }
     if constexpr (POCS) {
-      swap(alloc_, other.alloc_);
+      swap(alloc_, rhs.alloc_);
     }
-    swap(data_, other.data_);
-    swap(size_, other.size_);
-    swap(capacity_, other.capacity_);
+    swap(data_, rhs.data_);
+    swap(size_, rhs.size_);
+    swap(capacity_, rhs.capacity_);
   }
 
 private:
@@ -352,19 +360,6 @@ private:
       alloc_traits::deallocate(alloc_, data_, capacity_);
     }
   }
-  void reallocate(size_type new_cap) {
-    if (new_cap <= capacity_) {
-      return;
-    }
-    allocation_guard guard(alloc_, new_cap);
-    if (size_ > 0) {
-      uninitialized_relocate(data_, data_ + size_, guard.ptr);
-      guard.constructed = size_;
-    }
-    destroy_and_deallocate();
-    data_ = std::move(guard.release());
-    capacity_ = new_cap;
-  }
   void allocate_and_init(const_reference value) {
     if (size_ == 0) {
       return;
@@ -420,9 +415,9 @@ private:
       dsa::construct_at(data_ + size_, std::forward<Args>(value)...);
     } else {
       T temp(std::forward<Args>(value)...);
-      dsa::construct_at(data_ + size_, std::move(*(data_ + size_ - 1)));
+      dsa::construct_at(data_ + size_, std::move(data_[size_ - 1]));
       std::move_backward(data_ + idx, data_ + size_ - 1, data_ + size_);
-      *(data_ + idx) = std::move(temp);
+      data_[idx] = std::move(temp);
     }
     ++size_;
     return begin() + idx;
@@ -440,6 +435,13 @@ bool operator==(const vector<T, Allocator> &lhs,
                 const vector<T, Allocator> &rhs) {
   return lhs.size() == rhs.size() &&
          std::equal(lhs.begin(), lhs.end(), rhs.begin());
+}
+
+template <typename T, typename Allocator>
+auto operator<=>(const vector<T, Allocator> &lhs,
+                 const vector<T, Allocator> &rhs) {
+  return std::lexicographical_compare_three_way(
+      lhs.begin(), lhs.end(), rhs.begin(), rhs.end(), std::compare_three_way{});
 }
 
 } // namespace dsa

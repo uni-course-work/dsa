@@ -11,15 +11,13 @@ template <typename T, typename Allocator = dsa_allocator<T>> class ring_buffer {
 public:
   using value_type = T;
   using allocator_type = Allocator;
-  using size_type = typename std::allocator_traits<Allocator>::size_type;
-  using difference_type =
-      typename std::allocator_traits<Allocator>::difference_type;
+  using alloc_traits = std::allocator_traits<Allocator>;
+  using size_type = typename alloc_traits::size_type;
+  using difference_type = typename alloc_traits::difference_type;
   using reference = value_type &;
   using const_reference = const value_type &;
-  using pointer = typename std::allocator_traits<Allocator>::pointer;
-  using const_pointer =
-      typename std::allocator_traits<Allocator>::const_pointer;
-  using alloc_traits = std::allocator_traits<Allocator>;
+  using pointer = typename alloc_traits::pointer;
+  using const_pointer = typename alloc_traits::const_pointer;
   static constexpr auto POCCA =
       alloc_traits::propagate_on_container_copy_assignment::value;
   static constexpr auto POCMA =
@@ -38,50 +36,49 @@ public:
     }
     data_ = alloc_traits::allocate(alloc_, capacity_);
   }
-  ring_buffer(const ring_buffer &other)
-      : size_{other.size_}, capacity_{other.capacity_},
+  ring_buffer(const ring_buffer &rhs)
+      : size_{rhs.size_}, capacity_{rhs.capacity_},
         alloc_{
-            alloc_traits::select_on_container_copy_construction(other.alloc_)} {
+            alloc_traits::select_on_container_copy_construction(rhs.alloc_)} {
     allocation_guard guard(alloc_, capacity_);
-    for (; guard.constructed < other.size_; ++guard.constructed) {
+    for (; guard.constructed < rhs.size_; ++guard.constructed) {
       dsa::construct_at(guard.ptr + guard.constructed,
-                        other.data_[other.physical_idx(guard.constructed)]);
+                        rhs.data_[rhs.physical_idx(guard.constructed)]);
     }
     data_ = guard.release();
   }
-  ring_buffer(const ring_buffer &other, const Allocator &alloc)
-      : size_{other.size_}, capacity_{other.capacity_}, alloc_{alloc} {
+  ring_buffer(const ring_buffer &rhs, const Allocator &alloc)
+      : size_{rhs.size_}, capacity_{rhs.capacity_}, alloc_{alloc} {
     allocation_guard guard(alloc_, capacity_);
-    for (; guard.constructed < other.size_; ++guard.constructed) {
+    for (; guard.constructed < rhs.size_; ++guard.constructed) {
       dsa::construct_at(guard.ptr + guard.constructed,
-                        other.data_[other.physical_idx(guard.constructed)]);
+                        rhs.data_[rhs.physical_idx(guard.constructed)]);
     }
     data_ = guard.release();
   }
-  ring_buffer(ring_buffer &&other) noexcept
-      : data_{std::exchange(other.data_, nullptr)},
-        head_{std::exchange(other.head_, 0)},
-        size_{std::exchange(other.size_, 0)},
-        capacity_{std::exchange(other.capacity_, 0)},
-        alloc_{std::move(other.alloc_)} {};
-  ring_buffer(ring_buffer &&other, const Allocator &alloc) : alloc_{alloc} {
-    if (alloc == other.alloc_) {
-      data_ = std::exchange(other.data_, nullptr);
-      head_ = std::exchange(other.head_, 0);
-      size_ = std::exchange(other.size_, 0);
-      capacity_ = std::exchange(other.capacity_, 0);
+  ring_buffer(ring_buffer &&rhs) noexcept
+      : data_{std::exchange(rhs.data_, nullptr)},
+        head_{std::exchange(rhs.head_, 0)}, size_{std::exchange(rhs.size_, 0)},
+        capacity_{std::exchange(rhs.capacity_, 0)},
+        alloc_{std::move(rhs.alloc_)} {};
+  ring_buffer(ring_buffer &&rhs, const Allocator &alloc) : alloc_{alloc} {
+    if (alloc == rhs.alloc_) {
+      data_ = std::exchange(rhs.data_, nullptr);
+      head_ = std::exchange(rhs.head_, 0);
+      size_ = std::exchange(rhs.size_, 0);
+      capacity_ = std::exchange(rhs.capacity_, 0);
     } else {
-      allocation_guard guard(alloc_, other.capacity_);
-      for (; guard.constructed < other.size_; ++guard.constructed) {
+      allocation_guard guard(alloc_, rhs.capacity_);
+      for (; guard.constructed < rhs.size_; ++guard.constructed) {
         dsa::construct_at(
             guard.ptr + guard.constructed,
-            std::move(other.data_[other.physical_idx(guard.constructed)]));
+            std::move(rhs.data_[rhs.physical_idx(guard.constructed)]));
       }
       data_ = guard.release();
-      size_ = other.size_;
-      capacity_ = other.capacity_;
+      size_ = rhs.size_;
+      capacity_ = rhs.capacity_;
     }
-    other.clear();
+    rhs.clear();
   }
   ~ring_buffer() noexcept {
     clear();
@@ -90,84 +87,86 @@ public:
     }
   }
 
-  ring_buffer &operator=(const ring_buffer &other) {
-    if (this != &other) {
-      if constexpr (POCCA) {
-        if (alloc_ != other.alloc_) {
-          clear();
-          if (data_) {
-            alloc_traits::deallocate(alloc_, data_, capacity_);
-          }
-          size_ = capacity_ = 0;
-          data_ = nullptr;
-          head_ = 0;
-        }
-        alloc_ = other.alloc_;
-      }
-      if (capacity_ == other.capacity_) {
-        clear();
-        for (size_type i = 0; i < other.size_; ++i) {
-          dsa::construct_at(data_ + i, other.data_[other.physical_idx(i)]);
-        }
-        head_ = 0;
-        size_ = other.size_;
-      } else {
-        allocation_guard guard(alloc_, other.capacity_);
-        for (; guard.constructed < other.size_; ++guard.constructed) {
-          dsa::construct_at(guard.ptr + guard.constructed,
-                            other.data_[other.physical_idx(guard.constructed)]);
-        }
+  ring_buffer &operator=(const ring_buffer &rhs) {
+    if (this == &rhs) {
+      return *this;
+    }
+    if constexpr (POCCA) {
+      if (alloc_ != rhs.alloc_) {
         clear();
         if (data_) {
           alloc_traits::deallocate(alloc_, data_, capacity_);
         }
-        data_ = guard.release();
+        size_ = capacity_ = 0;
+        data_ = nullptr;
         head_ = 0;
-        size_ = other.size_;
-        capacity_ = other.capacity_;
       }
+      alloc_ = rhs.alloc_;
+    }
+    if (capacity_ == rhs.capacity_) {
+      clear();
+      for (size_type i = 0; i < rhs.size_; ++i) {
+        dsa::construct_at(data_ + i, rhs.data_[rhs.physical_idx(i)]);
+      }
+      head_ = 0;
+      size_ = rhs.size_;
+    } else {
+      allocation_guard guard(alloc_, rhs.capacity_);
+      for (; guard.constructed < rhs.size_; ++guard.constructed) {
+        dsa::construct_at(guard.ptr + guard.constructed,
+                          rhs.data_[rhs.physical_idx(guard.constructed)]);
+      }
+      clear();
+      if (data_) {
+        alloc_traits::deallocate(alloc_, data_, capacity_);
+      }
+      data_ = guard.release();
+      head_ = 0;
+      size_ = rhs.size_;
+      capacity_ = rhs.capacity_;
     }
     return *this;
   }
-  ring_buffer &operator=(ring_buffer &&other) noexcept(POCMA || IAE) {
-    if (this != &other) {
-      if constexpr (POCMA) {
-        clear();
-        if (data_) {
-          alloc_traits::deallocate(alloc_, data_, capacity_);
-        }
-        data_ = std::exchange(other.data_, nullptr);
-        head_ = std::exchange(other.head_, 0);
-        size_ = std::exchange(other.size_, 0);
-        capacity_ = std::exchange(other.capacity_, 0);
-        alloc_ = std::move(other.alloc_);
-      } else if (alloc_ == other.alloc_) {
-        clear();
-        if (data_) {
-          alloc_traits::deallocate(alloc_, data_, capacity_);
-        }
-        data_ = std::exchange(other.data_, nullptr);
-        head_ = std::exchange(other.head_, 0);
-        size_ = std::exchange(other.size_, 0);
-        capacity_ = std::exchange(other.capacity_, 0);
-      } else {
-        allocation_guard guard(alloc_, other.capacity_);
-        for (; guard.constructed < other.size_; ++guard.constructed) {
-          dsa::construct_at(
-              guard.ptr + guard.constructed,
-              std::move(other.data_[other.physical_idx(guard.constructed)]));
-        }
-        clear();
-        if (data_) {
-          alloc_traits::deallocate(alloc_, data_, capacity_);
-        }
-        data_ = guard.release();
-        head_ = 0;
-        size_ = other.size_;
-        capacity_ = other.capacity_;
-      }
-      other.clear();
+  ring_buffer &operator=(ring_buffer &&rhs) noexcept(POCMA || IAE) {
+    if (this == &rhs) {
+      return *this;
     }
+    if constexpr (POCMA) {
+      clear();
+      if (data_) {
+        alloc_traits::deallocate(alloc_, data_, capacity_);
+      }
+      data_ = std::exchange(rhs.data_, nullptr);
+      head_ = std::exchange(rhs.head_, 0);
+      size_ = std::exchange(rhs.size_, 0);
+      capacity_ = std::exchange(rhs.capacity_, 0);
+      alloc_ = std::move(rhs.alloc_);
+    } else if (alloc_ == rhs.alloc_) {
+      clear();
+      if (data_) {
+        alloc_traits::deallocate(alloc_, data_, capacity_);
+      }
+      data_ = std::exchange(rhs.data_, nullptr);
+      head_ = std::exchange(rhs.head_, 0);
+      size_ = std::exchange(rhs.size_, 0);
+      capacity_ = std::exchange(rhs.capacity_, 0);
+    } else {
+      allocation_guard guard(alloc_, rhs.capacity_);
+      for (; guard.constructed < rhs.size_; ++guard.constructed) {
+        dsa::construct_at(
+            guard.ptr + guard.constructed,
+            std::move(rhs.data_[rhs.physical_idx(guard.constructed)]));
+      }
+      clear();
+      if (data_) {
+        alloc_traits::deallocate(alloc_, data_, capacity_);
+      }
+      data_ = guard.release();
+      head_ = 0;
+      size_ = rhs.size_;
+      capacity_ = rhs.capacity_;
+    }
+    rhs.clear();
     return *this;
   }
 
@@ -254,14 +253,14 @@ public:
     head_ = 0;
     size_ = 0;
   }
-  void swap(ring_buffer &other) noexcept(POCS || IAE) {
+  void swap(ring_buffer &rhs) noexcept(POCS || IAE) {
     using std::swap;
-    swap(data_, other.data_);
-    swap(head_, other.head_);
-    swap(size_, other.size_);
-    swap(capacity_, other.capacity_);
+    swap(data_, rhs.data_);
+    swap(head_, rhs.head_);
+    swap(size_, rhs.size_);
+    swap(capacity_, rhs.capacity_);
     if constexpr (POCS) {
-      swap(alloc_, other.alloc_);
+      swap(alloc_, rhs.alloc_);
     }
   }
 
@@ -318,7 +317,8 @@ bool operator==(const ring_buffer<T, Allocator> &lhs,
   if (lhs.size() != rhs.size()) {
     return false;
   }
-  for (typename ring_buffer<T, Allocator>::size_type i = 0; i < lhs.size(); ++i) {
+  for (typename ring_buffer<T, Allocator>::size_type i = 0; i < lhs.size();
+       ++i) {
     if (lhs.at(i) != rhs.at(i)) {
       return false;
     }
