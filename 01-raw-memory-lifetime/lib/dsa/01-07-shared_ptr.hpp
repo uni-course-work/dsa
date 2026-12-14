@@ -2,8 +2,6 @@
 
 #include "dsa/01-06-unique_ptr.hpp"
 #include <cstddef>
-#include <limits>
-#include <stdexcept>
 #include <utility>
 namespace dsa {
 template <typename T> class weak_ptr;
@@ -26,32 +24,22 @@ public:
       ptr_ = guard.release();
     }
   }
-  shared_ptr(const shared_ptr &out) {
-    if (out.ctrl_ != nullptr) {
-      if (out.ctrl_->strong_count == std::numeric_limits<std::size_t>::max()) {
-        throw std::overflow_error("shared pointers count overflowed size_t");
-      }
-      ptr_ = out.ptr_;
-      ctrl_ = out.ctrl_;
-      ++ctrl_->strong_count;
+  shared_ptr(const shared_ptr &rhs) noexcept : ptr_{rhs.ptr_}, ctrl_{rhs.ctrl_} {
+    if (ctrl_) {
+      ++(ctrl_->strong_count);
     }
   }
-  shared_ptr(shared_ptr &&out) noexcept
-      : ptr_{std::exchange(out.ptr_, nullptr)},
-        ctrl_{std::exchange(out.ctrl_, nullptr)} {}
+  shared_ptr(shared_ptr &&rhs) noexcept
+      : ptr_{std::exchange(rhs.ptr_, nullptr)},
+        ctrl_{std::exchange(rhs.ctrl_, nullptr)} {}
 
   ~shared_ptr() { reset(); }
-  shared_ptr &operator=(const shared_ptr &out) {
-    if (out.ctrl_ != nullptr) {
-      if (out.ctrl_->strong_count == std::numeric_limits<std::size_t>::max()) {
-        throw std::overflow_error("shared pointers count overflowed size_t");
-      }
-    }
-    shared_ptr(out).swap(*this);
+  shared_ptr &operator=(const shared_ptr &rhs)  noexcept{
+    shared_ptr(rhs).swap(*this);
     return *this;
   }
-  shared_ptr &operator=(shared_ptr &&out) noexcept {
-    shared_ptr(std::move(out)).swap(*this);
+  shared_ptr &operator=(shared_ptr &&rhs) noexcept {
+    shared_ptr(std::move(rhs)).swap(*this);
     return *this;
   }
   shared_ptr &operator=(std::nullptr_t) noexcept {
@@ -80,10 +68,10 @@ public:
     }
   }
   void reset(T *ptr) { shared_ptr(ptr).swap(*this); }
-  void swap(shared_ptr &out) noexcept {
+  void swap(shared_ptr &rhs) noexcept {
     using std::swap;
-    swap(ptr_, out.ptr_);
-    swap(ctrl_, out.ctrl_);
+    swap(ptr_, rhs.ptr_);
+    swap(ctrl_, rhs.ctrl_);
   };
 
 private:
@@ -95,14 +83,15 @@ private:
     ctrl_ = ctrl;
   }
   T *ptr_ = nullptr;
-  detail::control_block *ctrl_{};
+  detail::control_block *ctrl_ = nullptr;
 };
 
 template <typename T, typename... Args>
 shared_ptr<T> make_shared(Args &&...args) {
   return shared_ptr<T>(make_unique<T>(std::forward<Args>(args)...).release());
 }
-template <typename T> void swap(shared_ptr<T> &lhs, shared_ptr<T> &rhs) noexcept {
+template <typename T>
+void swap(shared_ptr<T> &lhs, shared_ptr<T> &rhs) noexcept {
   lhs.swap(rhs);
 }
 } // namespace dsa

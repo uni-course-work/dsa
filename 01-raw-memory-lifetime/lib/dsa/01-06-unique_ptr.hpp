@@ -31,13 +31,13 @@ public:
   unique_ptr(const unique_ptr &) = delete;
   unique_ptr &operator=(const unique_ptr &) = delete;
 
-  unique_ptr(unique_ptr &&out) noexcept
-      : ptr_{std::exchange(out.ptr_, nullptr)},
-        deleter_{std::move(out.deleter_)} {}
-  unique_ptr &operator=(unique_ptr &&out) noexcept {
-    if (this != &out) {
-      reset(out.release());
-      deleter_ = std::move(out.deleter_);
+  unique_ptr(unique_ptr &&rhs) noexcept
+      : ptr_{std::exchange(rhs.ptr_, nullptr)},
+        deleter_{std::move(rhs.deleter_)} {}
+  unique_ptr &operator=(unique_ptr &&rhs) noexcept {
+    if (this != &rhs) {
+      reset(rhs.release());
+      deleter_ = std::move(rhs.deleter_);
     }
     return *this;
   }
@@ -61,12 +61,11 @@ public:
       deleter_(old);
     }
   }
-  void swap(unique_ptr &out) noexcept {
+  void swap(unique_ptr &rhs) noexcept {
     using std::swap;
-    if (this != &out) {
-      swap(ptr_, out.ptr_);
-      swap(deleter_, out.deleter_);
-    }
+    // self swap is unharmful
+    swap(ptr_, rhs.ptr_);
+    swap(deleter_, rhs.deleter_);
   }
 
 private:

@@ -1,8 +1,6 @@
 #pragma once
 #include "dsa/01-07-shared_ptr.hpp"
 #include <cstddef>
-#include <limits>
-#include <stdexcept>
 #include <utility>
 
 namespace dsa {
@@ -13,43 +11,29 @@ public:
 
   // 1. Constructors
   constexpr weak_ptr() noexcept = default;
-  weak_ptr(const weak_ptr &out) {
-    if (out.ctrl_ != nullptr) {
-      if (out.ctrl_->weak_count == std::numeric_limits<std::size_t>::max()) {
-        throw std::overflow_error("shared pointers count overflowed size_t");
-      }
-      ptr_ = out.ptr_;
-      ctrl_ = out.ctrl_;
-      ++ctrl_->weak_count;
+  weak_ptr(const weak_ptr &rhs) noexcept : ptr_{rhs.ptr_}, ctrl_{rhs.ctrl_} {
+    if (ctrl_) {
+      ++(ctrl_->weak_count);
     }
   }
-  weak_ptr(weak_ptr &&out) noexcept
-      : ptr_{std::exchange(out.ptr_, nullptr)},
-        ctrl_{std::exchange(out.ctrl_, nullptr)} {};
-  weak_ptr(const shared_ptr<T> &shared) {
-    if (shared.ctrl_ != nullptr) {
-      if (shared.ctrl_->weak_count == std::numeric_limits<std::size_t>::max()) {
-        throw std::overflow_error("weak pointers count overflowed size_t");
-      }
-      ptr_ = shared.ptr_;
-      ctrl_ = shared.ctrl_;
-      ++ctrl_->weak_count;
+  weak_ptr(weak_ptr &&rhs) noexcept
+      : ptr_{std::exchange(rhs.ptr_, nullptr)},
+        ctrl_{std::exchange(rhs.ctrl_, nullptr)} {};
+  weak_ptr(const shared_ptr<T> &shared) noexcept
+      : ptr_{shared.ptr_}, ctrl_{shared.ctrl_} {
+    if (ctrl_) {
+      ++(ctrl_->weak_count);
     }
   }
 
   // 2. Destructor & Assignment
   ~weak_ptr() { reset(); };
-  weak_ptr &operator=(const weak_ptr &out) {
-    if (out.ctrl_ != nullptr) {
-      if (out.ctrl_->weak_count == std::numeric_limits<std::size_t>::max()) {
-        throw std::overflow_error("weak pointers count overflowed size_t");
-      }
-    }
-    weak_ptr(out).swap(*this);
+  weak_ptr &operator=(const weak_ptr &rhs) noexcept {
+    weak_ptr(rhs).swap(*this);
     return *this;
   }
-  weak_ptr &operator=(weak_ptr &&out) noexcept {
-    weak_ptr(std::move(out)).swap(*this);
+  weak_ptr &operator=(weak_ptr &&rhs) noexcept {
+    weak_ptr(std::move(rhs)).swap(*this);
     return *this;
   }
 
@@ -58,18 +42,14 @@ public:
     return ctrl_ ? ctrl_->strong_count : 0;
   };
   bool expired() const noexcept { return use_count() == 0; }
-  shared_ptr<T> lock() const {
+  shared_ptr<T> lock() const noexcept {
     if (expired()) {
       return shared_ptr<T>{};
     }
-    if (ctrl_ &&
-        ctrl_->strong_count == std::numeric_limits<std::size_t>::max()) {
-      throw std::overflow_error("weak pointers count overflowed size_t");
-    }
-    ++ctrl_->strong_count;
+    ++(ctrl_->strong_count);
     return shared_ptr<T>(ptr_, ctrl_);
   }
-  weak_ptr &operator=(const shared_ptr<T> &shared) {
+  weak_ptr &operator=(const shared_ptr<T> &shared) noexcept {
     weak_ptr(shared).swap(*this);
     return *this;
   }
@@ -83,10 +63,10 @@ public:
     ptr_ = nullptr;
     ctrl_ = nullptr;
   };
-  void swap(weak_ptr &out) noexcept {
+  void swap(weak_ptr &rhs) noexcept {
     using std::swap;
-    swap(ptr_, out.ptr_);
-    swap(ctrl_, out.ctrl_);
+    swap(ptr_, rhs.ptr_);
+    swap(ctrl_, rhs.ctrl_);
   }
 
 private:

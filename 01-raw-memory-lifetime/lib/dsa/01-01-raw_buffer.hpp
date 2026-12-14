@@ -9,54 +9,54 @@
 namespace dsa {
 template <typename T> class raw_buffer {
 public:
-  explicit raw_buffer(std::size_t cap) : cap{cap} {
+  explicit raw_buffer(std::size_t cap) : capacity_{cap} {
     if (cap == 0) {
-      memory = nullptr;
+      memory_ = nullptr;
       return;
     } else if (cap > std::numeric_limits<std::size_t>::max() / sizeof(T)) {
-      throw std::length_error("Error: Invalid capacity\n");
+      throw std::length_error("dsa::raw_buffer capcity excceds max limit");
     }
     if constexpr (alignof(T) > __STDCPP_DEFAULT_NEW_ALIGNMENT__) {
-      memory = ::operator new(sizeof(T) * cap, std::align_val_t(alignof(T)));
+      memory_ = ::operator new(sizeof(T) * cap, std::align_val_t(alignof(T)));
     } else {
-      memory = ::operator new(sizeof(T) * cap);
+      memory_ = ::operator new(sizeof(T) * cap);
     }
   }
-  raw_buffer() : cap{0}, memory{nullptr} {}
+  raw_buffer() : capacity_{0}, memory_{nullptr} {}
   raw_buffer(const raw_buffer &) = delete;
   raw_buffer &operator=(const raw_buffer &) = delete;
   raw_buffer(raw_buffer &&rhs) noexcept
-      : cap{std::exchange(rhs.cap, 0)},
-        memory{std::exchange(rhs.memory, nullptr)} {}
+      : capacity_{std::exchange(rhs.capacity_, 0)},
+        memory_{std::exchange(rhs.memory_, nullptr)} {}
   raw_buffer &operator=(raw_buffer &&rhs) noexcept {
     if (this != &rhs) {
       clear();
-      memory = std::move(rhs.memory);
-      cap = std::move(rhs.cap);
-      rhs.memory = nullptr;
-      rhs.cap = 0;
+      memory_ = std::move(rhs.memory_);
+      capacity_ = std::move(rhs.capacity_);
+      rhs.memory_ = nullptr;
+      rhs.capacity_ = 0;
     }
     return *this;
   }
-  T *data() noexcept { return static_cast<T *>(memory); }
-  const T *data() const noexcept { return static_cast<const T *>(memory); }
-  std::size_t capacity() const noexcept { return cap; }
+  T *data() noexcept { return static_cast<T *>(memory_); }
+  const T *data() const noexcept { return static_cast<const T *>(memory_); }
+  std::size_t capacity() const noexcept { return capacity_; }
   ~raw_buffer() { clear(); }
 
 private:
-  std::size_t cap;
-  void *memory;
+  std::size_t capacity_;
+  void *memory_;
   void clear() {
-    if (memory == nullptr) {
+    if (memory_ == nullptr) {
       return;
     }
     if constexpr (alignof(T) > __STDCPP_DEFAULT_NEW_ALIGNMENT__) {
-      ::operator delete(memory, std::align_val_t(alignof(T)));
+      ::operator delete(memory_, std::align_val_t(alignof(T)));
     } else {
-      ::operator delete(memory);
+      ::operator delete(memory_);
     }
-    memory = nullptr;
-    cap = 0;
+    memory_ = nullptr;
+    capacity_ = 0;
   }
 };
 } // namespace dsa

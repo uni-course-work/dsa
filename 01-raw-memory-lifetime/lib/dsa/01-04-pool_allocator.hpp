@@ -16,12 +16,13 @@ public:
                  std::size_t block_count) {
     if (block_size == 0 || block_count == 0) {
       throw std::invalid_argument(
-          "block_size and block_count must be positive");
+          "dsa::pool_allocator block_size and block_count must be positive");
     }
     if (block_alignment == 0 || block_alignment > alignof(std::max_align_t) ||
         (block_alignment & (block_alignment - 1)) != 0) {
-      throw std::invalid_argument("block_alignment must be a power of two <= "
-                                  "alignof(std::max_align_t)");
+      throw std::invalid_argument(
+          "dsa::pool_allocator block_alignment must be a power of two <= "
+          "alignof(std::max_align_t)");
     }
     std::size_t effective_alignment =
         std::max(alignof(FreeNode), block_alignment);
@@ -29,11 +30,13 @@ public:
     std::size_t mask = effective_alignment - 1;
     std::size_t max_size = std::numeric_limits<std::size_t>::max();
     if (effective_size > max_size - mask) {
-      throw std::length_error("aligned stride exceeds maximum size");
+      throw std::length_error(
+          "dsa::pool_allocator aligned stride exceeds maximum size");
     }
     stride_ = (effective_size + mask) & ~mask;
     if (stride_ > max_size / block_count) {
-      throw std::length_error("total pool byte size exceeds maximum size");
+      throw std::length_error(
+          "dsa::pool_allocator total pool byte size exceeds maximum size");
     }
     buffer_ = raw_buffer<std::byte>(stride_ * block_count);
     std::byte *base = buffer_.data();
@@ -50,23 +53,23 @@ public:
   }
   pool_allocator(const pool_allocator &) = delete;
   pool_allocator &operator=(const pool_allocator &) = delete;
-  pool_allocator(pool_allocator &&out) noexcept
-      : buffer_{std::exchange(out.buffer_, raw_buffer<std::byte>{})},
-        stride_{std::exchange(out.stride_, 0)},
-        capacity_{std::exchange(out.capacity_, 0)},
-        available_{std::exchange(out.available_, 0)},
-        block_size_{std::exchange(out.block_size_, 0)},
-        block_alignment_{std::exchange(out.block_alignment_, 0)},
-        free_head_{std::exchange(out.free_head_, nullptr)} {}
-  pool_allocator &operator=(pool_allocator &&out) noexcept {
-    if (this != &out) {
-      buffer_ = std::exchange(out.buffer_, raw_buffer<std::byte>{});
-      stride_ = std::exchange(out.stride_, 0);
-      capacity_ = std::exchange(out.capacity_, 0);
-      available_ = std::exchange(out.available_, 0);
-      block_size_ = std::exchange(out.block_size_, 0);
-      block_alignment_ = std::exchange(out.block_alignment_, 0);
-      free_head_ = std::exchange(out.free_head_, nullptr);
+  pool_allocator(pool_allocator &&rhs) noexcept
+      : buffer_{std::exchange(rhs.buffer_, raw_buffer<std::byte>{})},
+        stride_{std::exchange(rhs.stride_, 0)},
+        capacity_{std::exchange(rhs.capacity_, 0)},
+        available_{std::exchange(rhs.available_, 0)},
+        block_size_{std::exchange(rhs.block_size_, 0)},
+        block_alignment_{std::exchange(rhs.block_alignment_, 0)},
+        free_head_{std::exchange(rhs.free_head_, nullptr)} {}
+  pool_allocator &operator=(pool_allocator &&rhs) noexcept {
+    if (this != &rhs) {
+      buffer_ = std::exchange(rhs.buffer_, raw_buffer<std::byte>{});
+      stride_ = std::exchange(rhs.stride_, 0);
+      capacity_ = std::exchange(rhs.capacity_, 0);
+      available_ = std::exchange(rhs.available_, 0);
+      block_size_ = std::exchange(rhs.block_size_, 0);
+      block_alignment_ = std::exchange(rhs.block_alignment_, 0);
+      free_head_ = std::exchange(rhs.free_head_, nullptr);
     }
     return *this;
   }
@@ -82,20 +85,24 @@ public:
   }
   void deallocate(void *free_node) {
     if (free_node == nullptr) {
-      throw std::invalid_argument("can't dellaocate nullptr");
+      throw std::invalid_argument(
+          "dsa::pool_allocator can't deallocate nullptr");
     }
     const auto addr = reinterpret_cast<std::uintptr_t>(free_node);
     const auto base = reinterpret_cast<std::uintptr_t>(buffer_.data());
     const auto end = base + capacity_ * stride_;
     if (addr < base || addr >= end) {
-      throw std::invalid_argument("pointer out of pool boundaries");
+      throw std::invalid_argument(
+          "dsa::pool_allocator pointer out of pool boundaries");
     }
     if ((addr - base) % stride_ != 0) {
-      throw std::invalid_argument("pointer is not aligned to a slot boundary");
+      throw std::invalid_argument(
+          "dsa::pool_allocator pointer is not aligned to a slot boundary");
     }
     for (FreeNode *curr = free_head_; curr != nullptr; curr = curr->next) {
       if (static_cast<void *>(curr) == free_node) {
-        throw std::invalid_argument("pointer has already been freed");
+        throw std::invalid_argument(
+            "dsa::pool_allocator pointer has already been freed");
       }
     }
     FreeNode *node = ::new (free_node) FreeNode{free_head_};

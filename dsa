@@ -611,6 +611,7 @@ def main():
             "  ./dsa list\n"
             "  ./dsa show 00-01\n"
             "  ./dsa check 00-01\n"
+            "  ./dsa check 01\n"
             "  ./dsa check all --keep-going\n"
             "  ./dsa check 00-01 --verbose\n"
         ),
@@ -658,7 +659,7 @@ def main():
 
     run.add_argument(
         "id",
-        help="problem ID or 'all'",
+        help="problem ID, chapter ID, or 'all'",
     )
 
     run.add_argument(
@@ -714,9 +715,18 @@ def main():
         elif args.id in problems:
             selected = [problems[args.id]]
 
+        elif any(group["id"] == args.id for group in data["psets"]):
+            selected = [
+                problem
+                for group in data["psets"]
+                if group["id"] == args.id
+                for problem in group["problems"]
+            ]
+
         else:
             raise RuntimeError(
-                f"Unknown problem ID {args.id!r}; run './dsa list'"
+                f"Unknown problem or chapter ID {args.id!r}; "
+                "run './dsa list'"
             )
 
         # Check selected problems

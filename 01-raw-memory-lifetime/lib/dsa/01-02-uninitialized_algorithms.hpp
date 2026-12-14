@@ -13,16 +13,16 @@ T *construct_at(T *memory, Args &&...args) {
       T(std::forward<Args>(args)...);
 }
 
-template <typename T> constexpr void destroy_at(T *p) {
-  if (!p) {
+template <typename T> constexpr void destroy_at(T *ptr) {
+  if (!ptr) {
     return;
   }
   if constexpr (std::is_array_v<T>) {
-    for (auto &x : *p) {
+    for (auto &x : *ptr) {
       destroy_at(std::addressof(x));
     }
   } else {
-    p->~T();
+    ptr->~T();
   }
 }
 template <typename ForwardIt>

@@ -12,13 +12,13 @@ public:
   explicit arena_allocator(std::size_t bytes) : buffer_{bytes} {}
   arena_allocator(const arena_allocator &) = delete;
   arena_allocator &operator=(const arena_allocator &) = delete;
-  arena_allocator(arena_allocator &&out) noexcept
-      : buffer_{std::exchange(out.buffer_, raw_buffer<std::byte>{})},
-        used_{std::exchange(out.used_, 0)} {}
-  arena_allocator &operator=(arena_allocator &&out) noexcept {
-    if (this != &out) {
-      buffer_ = std::exchange(out.buffer_, raw_buffer<std::byte>{});
-      used_ = std::exchange(out.used_, 0);
+  arena_allocator(arena_allocator &&rhs) noexcept
+      : buffer_{std::exchange(rhs.buffer_, raw_buffer<std::byte>{})},
+        used_{std::exchange(rhs.used_, 0)} {}
+  arena_allocator &operator=(arena_allocator &&rhs) noexcept {
+    if (this != &rhs) {
+      buffer_ = std::exchange(rhs.buffer_, raw_buffer<std::byte>{});
+      used_ = std::exchange(rhs.used_, 0);
     }
     return *this;
   }
@@ -27,7 +27,8 @@ public:
     // Classic way to check positive integer is a power of two
     if (alignment == 0 || (alignment & (alignment - 1)) != 0 ||
         alignment > alignof(std::max_align_t)) {
-      throw std::invalid_argument("Error: invalid alignment size\n");
+      throw std::invalid_argument("dsa::arena_allocator alignment must be a "
+                                  "power of two <= alignof(std::max_align_t)");
     }
     if (bytes == 0) {
       return nullptr;

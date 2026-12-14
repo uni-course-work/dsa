@@ -19,23 +19,24 @@ public:
   }
   explicit dsa_allocator(pool_allocator &pool) {
     if (sizeof(T) > pool.block_size() || alignof(T) > pool.block_alignment()) {
-      throw std::invalid_argument(
-          "type size or alignment exceeds pool block capabilities");
+      throw std::invalid_argument("dsa::dsa_allocator type size or alignment "
+                                  "exceeds pool block capabilities");
     }
     pool_ = &pool;
     backend_ = Allocator_Backend::Pool;
   }
 
   template <typename U>
-  dsa_allocator(const dsa_allocator<U> &out) noexcept
-      : backend_{out.backend_}, arena_{out.arena_}, pool_{out.pool_} {}
+  dsa_allocator(const dsa_allocator<U> &rhs) noexcept
+      : backend_{rhs.backend_}, arena_{rhs.arena_}, pool_{rhs.pool_} {}
 
   [[nodiscard]] T *allocate(std::size_t n) {
     if (n == 0) {
       return nullptr;
     }
     if (n > max_size()) {
-      throw std::length_error("requested element count exceeds max_size()");
+      throw std::length_error(
+          "dsa::dsa_allocator requested element count exceeds max_size()");
     }
     if (backend_ == Allocator_Backend::Global) {
       return static_cast<T *>(
@@ -47,8 +48,8 @@ public:
     if (backend_ == Allocator_Backend::Pool) {
       if (sizeof(T) > pool_->block_size() ||
           alignof(T) > pool_->block_alignment()) {
-        throw std::invalid_argument(
-            "rebound type size or alignment exceeds pool block capabilitie");
+        throw std::invalid_argument("dsa::dsa_allocator rebound type size or "
+                                    "alignment exceeds pool block capabilitie");
       }
       return static_cast<T *>(pool_->allocate());
     }
@@ -76,17 +77,17 @@ public:
     return 1;
   }
   template <typename U>
-  bool operator==(const dsa_allocator<U> &out) const noexcept {
-    if (backend_ != out.backend_) {
+  bool operator==(const dsa_allocator<U> &rhs) const noexcept {
+    if (backend_ != rhs.backend_) {
       return false;
     }
     if (backend_ == Allocator_Backend::Global) {
       return true;
     }
-    if (backend_ == Allocator_Backend::Arena && arena_ == out.arena_) {
+    if (backend_ == Allocator_Backend::Arena && arena_ == rhs.arena_) {
       return true;
     }
-    if (backend_ == Allocator_Backend::Pool && pool_ == out.pool_) {
+    if (backend_ == Allocator_Backend::Pool && pool_ == rhs.pool_) {
       return true;
     }
     return false;
