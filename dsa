@@ -249,6 +249,7 @@ def check_build_test(problem, exe, enabled):
 
     results = []
     failure_details = {}
+    benchmark_output = []
     pending_failure = None
     lines = proc.stdout.splitlines()
 
@@ -261,9 +262,21 @@ def check_build_test(problem, exe, enabled):
             results.append((name, "FAIL"))
             failure_details[name] = []
             pending_failure = name
+        elif line.startswith("BENCHMARK_PASS\t"):
+            name = line.partition("\t")[2]
+            results.append((f"Benchmark: {name}", "PASS"))
+            pending_failure = None
+        elif line.startswith("BENCHMARK_FAIL\t"):
+            benchmark_name = line.partition("\t")[2]
+            name = f"Benchmark: {benchmark_name}"
+            results.append((name, "FAIL"))
+            failure_details[name] = []
+            pending_failure = name
+        elif line.startswith("BENCH\t") or line.startswith("BENCHMARK\t"):
+            benchmark_output.append(line)
         elif pending_failure is not None and line.startswith("      "):
             failure_details[pending_failure].append(line.strip())
-        elif line.startswith("SUMMARY\t"):
+        elif line.startswith(("SUMMARY\t", "BENCHMARK_SUMMARY\t")):
             continue
 
     for name, detail_lines in failure_details.items():
@@ -298,6 +311,11 @@ def check_build_test(problem, exe, enabled):
 
         console.print(table)
 
+    if benchmark_output:
+        console.print(Text("Benchmark timings"))
+        for line in benchmark_output:
+            console.print(Text(f"    {line}"))
+
     failed = sum(result == "FAIL" for _, result in results)
     passed = len(results) - failed
 
@@ -315,6 +333,57 @@ def check_build_test(problem, exe, enabled):
         enabled,
     )
     return 0
+
+
+def run_build_benchmarks(problem, exe, enabled):
+    """Run the benchmark cases registered in a BUILD test file."""
+    ident = problem["id"]
+    say("Running benchmark cases...", "info", enabled)
+
+    try:
+        proc = subprocess.run(
+            [str(exe), "--bench"],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+        )
+    except OSError as error:
+        say(f"Could not execute benchmarks: {error}", "fail", enabled)
+        return 1
+
+    if proc.stdout.startswith("No benchmarks registered."):
+        say("No benchmarks have been registered yet", "wait", enabled)
+        group = problem["pset"]
+        chapter = f"{group['id']}-{group['slug']}"
+        console.print(
+            Text(f"    Add BENCHMARK_CASE entries to {chapter}/tests/{ident}.cpp")
+        )
+        return 0
+
+    print_output(proc)
+    if proc.returncode:
+        say("One or more benchmark cases failed", "fail", enabled)
+        return 1
+
+    say("Benchmark cases completed", "ok", enabled)
+    return 0
+
+
+def benchmark(problem, args, enabled):
+    """Compile and run benchmarks for one BUILD problem."""
+    ident = problem["id"]
+    console.print()
+    say(f"{ident} — {problem['title']}", "info", enabled)
+    console.print(Text(f"    Type: {problem['kind'].title()}"))
+
+    if problem["kind"] != "BUILD":
+        say("Benchmarks are available for BUILD component tests", "fail", enabled)
+        return 1
+
+    exe = build_problem(problem, args, enabled)
+    if exe is None:
+        return 1
+    return run_build_benchmarks(problem, exe, enabled)
 
 
 # ---------------------------------------------------------------------------
@@ -611,6 +680,7 @@ def main():
             "  ./dsa list\n"
             "  ./dsa show 00-01\n"
             "  ./dsa check 00-01\n"
+            "  ./dsa bench 00-01\n"
             "  ./dsa check 01\n"
             "  ./dsa check all --keep-going\n"
             "  ./dsa check 00-01 --verbose\n"
@@ -674,6 +744,25 @@ def main():
         help="show compiler commands and additional details",
     )
 
+    bench = sub.add_parser(
+        "bench",
+        help="run only registered C++ benchmarks",
+    )
+    bench.add_argument(
+        "id",
+        help="BUILD problem ID, chapter ID, or 'all'",
+    )
+    bench.add_argument(
+        "--keep-going",
+        action="store_true",
+        help="continue checking after a benchmark failure",
+    )
+    bench.add_argument(
+        "--verbose",
+        action="store_true",
+        help="show compiler commands and additional details",
+    )
+
     args = parser.parse_args()
 
     global console, error_console
@@ -729,12 +818,28 @@ def main():
                 "run './dsa list'"
             )
 
+        if args.command == "bench":
+            build_problems = [problem for problem in selected if problem["kind"] == "BUILD"]
+            if not build_problems:
+                raise RuntimeError(
+                    "No BUILD component tests selected; benchmarks are registered "
+                    "in BUILD test files"
+                )
+            skipped = len(selected) - len(build_problems)
+            if skipped:
+                say(f"Skipping {skipped} non-BUILD problem(s)", "wait", color)
+            selected = build_problems
+
         # Check selected problems
         failures = 0
         checked = 0
 
         for problem in selected:
-            result = check(problem, args, color)
+            result = (
+                benchmark(problem, args, color)
+                if args.command == "bench"
+                else check(problem, args, color)
+            )
 
             checked += 1
             failures += result

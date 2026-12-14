@@ -15,12 +15,14 @@ python -m pip install -r requirements.txt
 ./dsa list
 ./dsa show 02-02
 ./dsa check 02-02
+./dsa bench 02-02
 ./dsa check 01
 ./dsa check all --keep-going
 ```
 
-`dsa check ID` compiles only the selected problem. `dsa check NN` compiles and
-checks every problem in chapter `NN`; add `--keep-going` to continue through
+`dsa check ID` compiles only the selected problem, runs its `TEST_CASE`s, then
+runs any registered `BENCHMARK_CASE`s. `dsa check NN` does the same for every
+problem in chapter `NN`; add `--keep-going` to continue through
 all problems after a failure. `dsa check all` selects every problem. BUILD
 problems use a C++ test translation unit in `<NN>-<chapter>/tests/ID.cpp`;
 SOLVE problems use the solution at
@@ -32,6 +34,8 @@ The runner uses `$CXX` (default `c++`) and C++20. Use `--compiler 'clang++'` to
 choose another compiler, or `--no-color` to disable terminal colors.
 Problem lists, statements, and test summaries are formatted with Rich; color
 is disabled automatically when output is redirected.
+Use `dsa bench ID` to run only registered benchmarks for a BUILD component
+test, without running the correctness cases.
 
 ## Problem contracts
 
