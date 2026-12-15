@@ -405,3 +405,28 @@ TEST_CASE("small_vector: custom arena_allocator and pool_allocator backends") {
   }
   REQUIRE(threw_length);
 }
+
+TEST_CASE("small_vector: stress inline spill, growth, copy, and move") {
+  constexpr std::size_t count = 50'000;
+  dsa::small_vector<int, 8> values;
+
+  for (std::size_t i = 0; i < count; ++i) {
+    values.push_back(static_cast<int>(i * 3));
+  }
+
+  REQUIRE_EQ(values.size(), count);
+  REQUIRE(values.capacity() >= count);
+  REQUIRE_EQ(values.front(), 0);
+  REQUIRE_EQ(values.back(), static_cast<int>((count - 1) * 3));
+  for (std::size_t i = 0; i < count; i += 997) {
+    REQUIRE_EQ(values[i], static_cast<int>(i * 3));
+  }
+
+  dsa::small_vector<int, 8> copy(values);
+  REQUIRE_EQ(copy, values);
+  dsa::small_vector<int, 8> moved(std::move(copy));
+  REQUIRE(copy.empty());
+  REQUIRE_EQ(moved.size(), count);
+  REQUIRE_EQ(moved[count / 2], static_cast<int>((count / 2) * 3));
+  REQUIRE_EQ(moved.back(), values.back());
+}

@@ -113,3 +113,14 @@ TEST_CASE("destruction does not destroy constructed elements") {
 
   REQUIRE_EQ(probe_destructor_calls, 0);
 }
+
+TEST_CASE("stress allocates a large raw byte buffer") {
+  constexpr std::size_t bytes = 4 * 1024 * 1024;
+  dsa::raw_buffer<std::byte> buffer(bytes);
+
+  REQUIRE_EQ(buffer.capacity(), bytes);
+  REQUIRE(buffer.data() != nullptr);
+  REQUIRE(reinterpret_cast<std::uintptr_t>(buffer.data()) %
+              alignof(std::byte) ==
+          0);
+}

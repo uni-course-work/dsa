@@ -261,3 +261,29 @@ TEST_CASE("uninitialized_fill leaves an empty output range untouched") {
 
   REQUIRE_EQ(Tracked::alive, alive_before);
 }
+
+TEST_CASE("stress uninitialized_copy and destroy over a large range") {
+  constexpr std::size_t count = 20'000;
+  Tracked::reset_observations();
+  Tracked::destroyed.reserve(count * 2);
+
+  std::vector<Tracked> source(count);
+  for (std::size_t i = 0; i < count; ++i) {
+    source[i].value = static_cast<int>(i);
+  }
+
+  dsa::raw_buffer<Tracked> storage(count);
+  const int alive_before_copy = Tracked::alive;
+  auto *end = dsa::uninitialized_copy(source.begin(), source.end(),
+                                      storage.data());
+
+  REQUIRE(end == storage.data() + count);
+  REQUIRE_EQ(Tracked::alive, alive_before_copy + static_cast<int>(count));
+  for (std::size_t i = 0; i < count; ++i) {
+    REQUIRE_EQ(storage.data()[i].value, static_cast<int>(i));
+  }
+
+  dsa::destroy(storage.data(), end);
+  REQUIRE_EQ(Tracked::alive, alive_before_copy);
+  REQUIRE_EQ(Tracked::destroyed.size(), count);
+}

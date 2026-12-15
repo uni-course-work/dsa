@@ -3,6 +3,7 @@
 
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace {
 struct Tracked {
@@ -222,4 +223,30 @@ TEST_CASE("make_unique, comparisons, and type traits match specification") {
   REQUIRE((first < second) || (second < first));
   REQUIRE_EQ(first->value, 123);
   REQUIRE_EQ(second->value, 456);
+}
+
+TEST_CASE("stress repeated unique_ptr ownership transfers and cleanup") {
+  constexpr int count = 10'000;
+  Tracked::reset_counts();
+
+  {
+    std::vector<dsa::unique_ptr<Tracked>> owners;
+    owners.reserve(count);
+    for (int i = 0; i < count; ++i) {
+      owners.push_back(dsa::make_unique<Tracked>(i));
+    }
+    REQUIRE_EQ(Tracked::alive, count);
+
+    for (int i = 0; i < count / 2; ++i) {
+      owners[i] = std::move(owners[count - 1 - i]);
+    }
+    REQUIRE_EQ(Tracked::alive, count / 2);
+
+    for (int i = 0; i < count; i += 2) {
+      owners[i].reset();
+    }
+  }
+
+  REQUIRE_EQ(Tracked::alive, 0);
+  REQUIRE_EQ(Tracked::destroyed, count);
 }

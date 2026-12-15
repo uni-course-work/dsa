@@ -162,7 +162,7 @@ ADD 1 2 -1
 SUM 1 3
 output:
 10
-8
+7
 ```
 
 **Files:** `psets/02-08.cpp`; golden cases `tests/02-08.json`; dependency: `vector`.

@@ -5,6 +5,7 @@
 
 #include <cstring>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -234,4 +235,37 @@ TEST_CASE("string: comparisons and arena_allocator max_size length_error") {
     threw_append_len = true;
   }
   REQUIRE(threw_append_len);
+}
+
+TEST_CASE("string: stress long growth, copy, and move with termination") {
+  constexpr std::size_t count = 100'000;
+  dsa::string value;
+  std::string expected;
+  expected.reserve(count);
+
+  for (std::size_t i = 0; i < count; ++i) {
+    const char ch = static_cast<char>('a' + (i % 26));
+    value.push_back(ch);
+    expected.push_back(ch);
+  }
+
+  REQUIRE_EQ(value.size(), count);
+  REQUIRE(value.capacity() >= count);
+  REQUIRE_EQ(value.data()[count], '\0');
+  REQUIRE_EQ(std::string_view(value), std::string_view(expected));
+
+  dsa::string copy(value);
+  copy.push_back('!');
+  REQUIRE_EQ(copy.size(), count + 1);
+  REQUIRE_EQ(copy.back(), '!');
+  REQUIRE_EQ(value.size(), count);
+
+  dsa::string moved(std::move(copy));
+  REQUIRE(copy.empty());
+  REQUIRE_EQ(copy.data()[0], '\0');
+  const std::string_view moved_view(moved);
+  REQUIRE_EQ(moved_view.size(), count + 1);
+  REQUIRE_EQ(moved_view.back(), '!');
+  REQUIRE_EQ(moved_view.substr(0, count),
+             std::string_view(expected));
 }

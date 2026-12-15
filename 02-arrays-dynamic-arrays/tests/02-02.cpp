@@ -5,6 +5,7 @@
 #include <dsa/02-02-vector.hpp>
 
 #include <compare>
+#include <cstddef>
 #include <iterator>
 #include <list>
 #include <stdexcept>
@@ -466,4 +467,32 @@ TEST_CASE("vector: custom arena_allocator and pool_allocator backends") {
     threw_length = true;
   }
   REQUIRE(threw_length);
+}
+
+TEST_CASE("vector: stress growth, reallocation, and element preservation") {
+  constexpr std::size_t count = 100'000;
+  dsa::vector<int> values;
+
+  for (std::size_t i = 0; i < count; ++i) {
+    values.push_back(static_cast<int>(i));
+  }
+
+  REQUIRE_EQ(values.size(), count);
+  REQUIRE(values.capacity() >= count);
+  REQUIRE_EQ(values.front(), 0);
+  REQUIRE_EQ(values.back(), static_cast<int>(count - 1));
+
+  long long sum = 0;
+  for (std::size_t i = 0; i < count; ++i) {
+    REQUIRE_EQ(values[i], static_cast<int>(i));
+    sum += values[i];
+  }
+  REQUIRE_EQ(sum, static_cast<long long>(count - 1) * count / 2);
+
+  int *const old_data = values.data();
+  values.reserve(values.capacity() + 1);
+  REQUIRE(values.data() != old_data);
+  REQUIRE_EQ(values.size(), count);
+  REQUIRE_EQ(values.at(count / 2), static_cast<int>(count / 2));
+  REQUIRE_EQ(values.back(), static_cast<int>(count - 1));
 }

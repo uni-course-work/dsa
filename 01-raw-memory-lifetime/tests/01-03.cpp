@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 TEST_CASE("zero-capacity arena starts empty") {
   dsa::arena_allocator arena(0);
@@ -174,4 +175,28 @@ TEST_CASE("arena allocator is noncopyable and movable") {
   static_assert(!std::is_copy_assignable_v<Arena>);
   static_assert(std::is_move_constructible_v<Arena>);
   static_assert(std::is_move_assignable_v<Arena>);
+}
+
+TEST_CASE("stress many aligned arena allocations and reset") {
+  constexpr std::size_t count = 10'000;
+  constexpr std::size_t allocation_size = 16;
+  dsa::arena_allocator arena(count * allocation_size);
+  std::vector<void *> allocations;
+  allocations.reserve(count);
+
+  for (std::size_t i = 0; i < count; ++i) {
+    void *allocation = arena.allocate(allocation_size, 16);
+    REQUIRE(allocation != nullptr);
+    REQUIRE(reinterpret_cast<std::uintptr_t>(allocation) % 16 == 0);
+    allocations.push_back(allocation);
+  }
+
+  REQUIRE_EQ(arena.used(), count * allocation_size);
+  REQUIRE(reinterpret_cast<std::uintptr_t>(allocations.back()) -
+              reinterpret_cast<std::uintptr_t>(allocations.front()) ==
+          (count - 1) * allocation_size);
+
+  arena.reset();
+  REQUIRE_EQ(arena.used(), 0u);
+  REQUIRE(arena.allocate(allocation_size, 16) == allocations.front());
 }

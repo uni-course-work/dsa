@@ -4,6 +4,7 @@
 #include "dsa/02-04-ring_buffer.hpp"
 #include "test.hpp"
 
+#include <cstddef>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -198,4 +199,27 @@ TEST_CASE("ring_buffer: move-only types and custom allocators") {
     threw_len = true;
   }
   REQUIRE(threw_len);
+}
+
+TEST_CASE("ring_buffer: stress repeated wrap-around while preserving order") {
+  constexpr std::size_t capacity = 1024;
+  constexpr int rotations = 50'000;
+  dsa::ring_buffer<int> queue(capacity);
+
+  for (std::size_t i = 0; i < capacity; ++i) {
+    REQUIRE(queue.try_push_back(static_cast<int>(i)));
+  }
+  REQUIRE(queue.full());
+
+  for (int i = 0; i < rotations; ++i) {
+    REQUIRE(queue.pop_front());
+    REQUIRE(queue.try_push_back(static_cast<int>(capacity) + i));
+  }
+
+  REQUIRE_EQ(queue.size(), capacity);
+  REQUIRE_EQ(queue.front(), rotations);
+  REQUIRE_EQ(queue.back(), static_cast<int>(capacity) + rotations - 1);
+  for (std::size_t i = 0; i < capacity; ++i) {
+    REQUIRE_EQ(queue.at(i), rotations + static_cast<int>(i));
+  }
 }

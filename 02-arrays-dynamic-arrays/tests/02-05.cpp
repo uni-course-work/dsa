@@ -406,3 +406,32 @@ TEST_CASE("span CTAD and non-trivial element lifetime safety") {
       std::is_same_v<decltype(deduced_cvec), dsa::span<const std::string>>);
   REQUIRE_EQ(deduced_cvec.back(), "dsa");
 }
+
+TEST_CASE("span: stress large vector views and subrange mutation") {
+  constexpr std::size_t count = 50'000;
+  dsa::vector<int> values;
+  values.reserve(count);
+  for (std::size_t i = 0; i < count; ++i) {
+    values.push_back(static_cast<int>(i));
+  }
+
+  dsa::span<int> view(values);
+  REQUIRE_EQ(view.size(), count);
+  REQUIRE_EQ(view.size_bytes(), count * sizeof(int));
+  REQUIRE_EQ(view.front(), 0);
+  REQUIRE_EQ(view.back(), static_cast<int>(count - 1));
+
+  auto middle = view.subspan(10'000, 30'000);
+  REQUIRE_EQ(middle.size(), 30'000u);
+  REQUIRE_EQ(middle.front(), 10'000);
+  REQUIRE_EQ(middle.back(), 39'999);
+  middle[15'000] = -7;
+  REQUIRE_EQ(values[25'000], -7);
+
+  long long sum = 0;
+  for (int value : view) {
+    sum += value;
+  }
+  REQUIRE_EQ(sum,
+             static_cast<long long>(count - 1) * count / 2 - 25'007);
+}

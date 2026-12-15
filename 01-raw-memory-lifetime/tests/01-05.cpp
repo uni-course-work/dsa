@@ -224,3 +224,41 @@ TEST_CASE("standard containers work with global, arena, and pool allocators") {
   }
   REQUIRE_EQ(node_pool.available(), 8u);
 }
+
+TEST_CASE("stress standard containers with arena and pool allocators") {
+  constexpr int vector_count = 10'000;
+  dsa::arena_allocator arena(vector_count * sizeof(int));
+  std::vector<int, dsa::dsa_allocator<int>> values{
+      dsa::dsa_allocator<int>(arena)};
+  values.reserve(vector_count);
+
+  long long vector_sum = 0;
+  for (int i = 0; i < vector_count; ++i) {
+    values.push_back(i);
+    vector_sum += i;
+  }
+  REQUIRE_EQ(values.size(), static_cast<std::size_t>(vector_count));
+  REQUIRE_EQ(values.front(), 0);
+  REQUIRE_EQ(values.back(), vector_count - 1);
+  REQUIRE_EQ(arena.used(), vector_count * sizeof(int));
+  REQUIRE_EQ(vector_sum,
+             static_cast<long long>(vector_count - 1) * vector_count / 2);
+
+  constexpr std::size_t list_count = 2048;
+  dsa::pool_allocator node_pool(64, alignof(std::max_align_t), list_count);
+  {
+    std::list<int, dsa::dsa_allocator<int>> values_from_pool{
+        dsa::dsa_allocator<int>(node_pool)};
+    long long list_sum = 0;
+    for (std::size_t i = 0; i < list_count; ++i) {
+      values_from_pool.push_back(static_cast<int>(i));
+      list_sum += static_cast<long long>(i);
+    }
+
+    REQUIRE_EQ(values_from_pool.size(), list_count);
+    REQUIRE_EQ(node_pool.available(), 0u);
+    REQUIRE_EQ(list_sum,
+               static_cast<long long>(list_count - 1) * list_count / 2);
+  }
+  REQUIRE_EQ(node_pool.available(), list_count);
+}

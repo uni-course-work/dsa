@@ -3,6 +3,7 @@
 #include <dsa/01-07-weak_ptr.hpp>
 
 #include <utility>
+#include <vector>
 
 namespace {
 struct Tracked {
@@ -194,4 +195,40 @@ TEST_CASE(
   REQUIRE(w3.expired());
   REQUIRE_EQ(Tracked::alive, 0);
   REQUIRE_EQ(Tracked::destroyed, 1);
+}
+
+TEST_CASE("stress shared and weak ownership copies and locks") {
+  constexpr std::size_t count = 10'000;
+  Tracked::reset_counts();
+
+  auto owner = dsa::make_shared<Tracked>(73);
+  std::vector<dsa::shared_ptr<Tracked>> shared_copies;
+  std::vector<dsa::weak_ptr<Tracked>> observers;
+  shared_copies.reserve(count);
+  observers.reserve(count);
+
+  for (std::size_t i = 0; i < count; ++i) {
+    shared_copies.push_back(owner);
+    observers.emplace_back(owner);
+  }
+  REQUIRE_EQ(owner.use_count(), count + 1);
+
+  for (const auto &observer : observers) {
+    auto locked = observer.lock();
+    REQUIRE(locked.get() == owner.get());
+    REQUIRE_EQ(locked->value, 73);
+    REQUIRE_EQ(owner.use_count(), count + 2);
+  }
+
+  shared_copies.clear();
+  REQUIRE_EQ(owner.use_count(), 1u);
+  owner.reset();
+  REQUIRE_EQ(Tracked::alive, 0);
+  REQUIRE_EQ(Tracked::destroyed, 1);
+
+  for (const auto &observer : observers) {
+    REQUIRE(observer.expired());
+    REQUIRE(observer.lock().get() == nullptr);
+  }
+  observers.clear();
 }

@@ -8,6 +8,8 @@
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
+#include <algorithm>
+#include <vector>
 
 TEST_CASE("constructor initializes capacity and available counts") {
   dsa::pool_allocator pool(sizeof(int), alignof(int), 4);
@@ -257,4 +259,35 @@ TEST_CASE("pool allocator is noncopyable and movable") {
   static_assert(!std::is_copy_assignable_v<Pool>);
   static_assert(std::is_move_constructible_v<Pool>);
   static_assert(std::is_move_assignable_v<Pool>);
+}
+
+TEST_CASE("stress exhausts, recycles, and reuses many pool slots") {
+  constexpr std::size_t count = 1024;
+  dsa::pool_allocator pool(sizeof(std::size_t), alignof(std::size_t), count);
+  std::vector<void *> slots;
+  slots.reserve(count);
+
+  for (std::size_t i = 0; i < count; ++i) {
+    auto *slot = static_cast<std::size_t *>(pool.allocate());
+    *slot = i;
+    slots.push_back(slot);
+  }
+  REQUIRE_EQ(pool.available(), 0u);
+
+  for (std::size_t i = 0; i < count; ++i) {
+    pool.deallocate(slots[(i * 37) % count]);
+  }
+  REQUIRE_EQ(pool.available(), count);
+
+  std::vector<unsigned char> reused(count, 0);
+  for (std::size_t i = 0; i < count; ++i) {
+    void *slot = pool.allocate();
+    const auto original = std::find(slots.begin(), slots.end(), slot);
+    REQUIRE(original != slots.end());
+    const auto index = static_cast<std::size_t>(original - slots.begin());
+    REQUIRE_EQ(reused[index], 0);
+    reused[index] = 1;
+  }
+
+  REQUIRE_EQ(pool.available(), 0u);
 }

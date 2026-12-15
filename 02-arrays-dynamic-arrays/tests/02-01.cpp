@@ -1,6 +1,7 @@
 #include "test.hpp"
 #include <dsa/02-01-array.hpp>
 
+#include <cstddef>
 #include <stdexcept>
 #include <tuple>
 #include <type_traits>
@@ -100,4 +101,22 @@ TEST_CASE("tuple interoperability, std::get, structured bindings, and constexpr"
 
   int moved = dsa::get<2>(std::move(a));
   REQUIRE_EQ(moved, 9);
+}
+
+TEST_CASE("stress fixed array traversal and indexed access") {
+  constexpr std::size_t count = 4096;
+  dsa::array<std::size_t, count> values{};
+
+  std::size_t sum = 0;
+  for (std::size_t i = 0; i < count; ++i) {
+    values[i] = i;
+    sum += values[i];
+  }
+
+  REQUIRE_EQ(values.size(), count);
+  REQUIRE_EQ(values.data() + count, values.end());
+  REQUIRE_EQ(values.front(), 0u);
+  REQUIRE_EQ(values.back(), count - 1);
+  REQUIRE_EQ(values.at(count / 2), count / 2);
+  REQUIRE_EQ(sum, (count - 1) * count / 2);
 }
