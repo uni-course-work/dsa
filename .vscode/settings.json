@@ -22,12 +22,12 @@
       "color": "green-500",
       "folderNames": [
         "00-orientation",
-        "01-raw-memory-lifetime"
+        "01-raw-memory-lifetime",
+        "02-arrays-dynamic-arrays"
       ]
     }
   ],
   "material-icon-theme.folders.associations": {
-    "02-arrays-dynamic-arrays" : "tasks",
     "03-linked-lists": "tasks",
     "04-stacks-queues-deques": "tasks",
     "05-sorting": "tasks",
