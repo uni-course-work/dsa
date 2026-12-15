@@ -6,14 +6,13 @@ Tests live alongside the code they exercise:
 - SOLVE golden cases: `NN-name/tests/ID.json`.
 - TOOL golden cases: `NN-name/tests/ID.json`.
 
-Each JSON case has a descriptive `name`, an `input` string, and an `expected` output string. Output is compared byte-for-byte. Run one problem with `./dsa check ID`; no registered correctness or benchmark cases report as `EMPTY`.
+Each JSON case has a descriptive `name`, an `input` string, and an `expected` output string. Output is compared byte-for-byte. Run one problem with `./dsa check ID`; no registered correctness cases report as `EMPTY`.
 
-## Randomized comparisons and timings
+## Randomized differential tests
 
-Include `benchmark.hpp` in a component test when you want reproducible random
-operations, a differential check against an STL container, or a quick timing
-summary. Use a fixed seed so a failure can be reproduced; print or change the
-seed when exploring a different workload.
+`benchmark.hpp` provides a seeded random source and operation replay helpers
+for reproducible correctness tests. Use a fixed seed so a failure can be
+reproduced.
 
 ```cpp
 #include "test.hpp"
@@ -50,31 +49,59 @@ callbacks must match the API under test. The
 comparison callback can check any relevant observable state, including return
 values if they are recorded while applying operations.
 
-For timings, register a `BENCHMARK_CASE` alongside correctness tests.
-`./dsa check ID` runs both kinds of cases; `./dsa bench ID` runs just
-benchmarks. Prepare one operation stream and fresh containers before each
-measurement so both implementations receive identical work:
+## Standalone benchmarks
+
+Put one standalone C++ benchmark program per problem in
+`NN-name/bench/ID.cpp`. Run an individual file with `./dsa bench ID`, a whole
+chapter with `./dsa bench NN`, or every available benchmark with
+`./dsa bench all`. `dsa check` runs correctness tests only.
+
+Use `dsa_harness::benchmark` for timing rows. Prepare matching workloads and
+fresh containers for each implementation, include several meaningful sizes
+or operation mixes, and compare checksums/results outside the timed region.
+Benchmarks are exploratory: the runner does not impose performance thresholds.
+For example:
 
 ```cpp
-BENCHMARK_CASE("append workload: custom list vs std::list") {
-    dsa_harness::Random random(12345);
-    const auto operations = dsa_harness::make_operations<Operation>(
-        1000, random, [](dsa_harness::Random& rng) {
-            return Operation{true, rng.integer(-1000, 1000)};
-        });
+#include "benchmark.hpp"
+#include <dsa/02-02-vector.hpp>
 
-    dsa::List<int> actual;
-    std::list<int> expected;
-    dsa_harness::benchmark("custom list", operations.size(), [&] {
-        for (const auto& op : operations) actual.push_back(op.value);
+#include <cstddef>
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+int main() {
+    constexpr std::size_t count = 10'000;
+    constexpr std::size_t rounds = 5;
+    std::uint64_t custom_sum = 0;
+    std::uint64_t standard_sum = 0;
+
+    dsa_harness::benchmark("dsa::vector; append", count * rounds, [&] {
+        for (std::size_t round = 0; round < rounds; ++round) {
+            dsa::vector<int> values;
+            for (std::size_t i = 0; i < count; ++i) values.push_back(i);
+            for (int value : values) custom_sum += value;
+        }
     });
-    dsa_harness::benchmark("std::list", operations.size(), [&] {
-        for (const auto& op : operations) expected.push_back(op.value);
+    dsa_harness::benchmark("std::vector; append", count * rounds, [&] {
+        for (std::size_t round = 0; round < rounds; ++round) {
+            std::vector<int> values;
+            for (std::size_t i = 0; i < count; ++i) values.push_back(i);
+            for (int value : values) standard_sum += value;
+        }
     });
+
+    return dsa_harness::check_equal("append workload", custom_sum, standard_sum)
+               ? 0
+               : 1;
 }
 ```
 
-`benchmark` reports elapsed milliseconds and nanoseconds per operation. These
-quick timings are for local comparisons, not a substitute for a controlled
-benchmark: choose a workload that reflects the operation mix you care about,
-and keep setup and validation outside the timed callable.
+Benchmark files emit machine-readable timing rows; `dsa` pairs matching custom
+and STL workloads in one table with operation counts, elapsed times, and a
+relative speed indicator. Successful equality checks stay quiet; mismatches
+fail the benchmark. Results are not a substitute for controlled benchmarking:
+compare the same workload, keep unrelated setup out of the timed callable, and
+account for compiler, build mode, machine load, and allocator behavior when
+interpreting results.

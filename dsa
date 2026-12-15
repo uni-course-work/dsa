@@ -150,25 +150,27 @@ def source(problem):
     return chapter / "tests" / f"{ident}.cpp"
 
 
+def benchmark_source(problem):
+    """Locate the standalone benchmark file associated with a problem."""
+    ident = problem["id"]
+    group = problem["pset"]
+    chapter = ROOT / f"{group['id']}-{group['slug']}"
+    return chapter / "bench" / f"{ident}.cpp"
+
+
 # ---------------------------------------------------------------------------
 # Build
 # ---------------------------------------------------------------------------
 
-def build_problem(problem, args, enabled):
-    """Compile a problem and return its executable."""
-    ident = problem["id"]
-    src = source(problem)
-    group = problem["pset"]
-    chapter = ROOT / f"{group['id']}-{group['slug']}"
-
+def compile_source(src, exe, args, enabled):
+    """Compile one C++ source file and return its executable."""
     if not src.is_file():
-        say("Starter source file is missing", "fail", enabled)
+        say("Source file is missing", "fail", enabled)
         console.print(Text(f"    Expected: {src.relative_to(ROOT)}"))
         return None
 
     BUILD.mkdir(exist_ok=True)
 
-    exe = BUILD / ident
     cxx = compiler(args)
     chapter_include_dirs = sorted(ROOT.glob("[0-9][0-9]-*/lib"))
 
@@ -177,7 +179,7 @@ def build_problem(problem, args, enabled):
         "-Wall",
         "-Wextra",
         "-Wpedantic",
-        "-O0",
+        "-O2",
         "-g",
         *(f"-I{include_dir}" for include_dir in chapter_include_dirs),
         f"-I{ROOT / 'harness'}",
@@ -217,6 +219,16 @@ def build_problem(problem, args, enabled):
     return exe
 
 
+def build_problem(problem, args, enabled):
+    """Compile a problem's solution, tool, or correctness test source."""
+    return compile_source(
+        source(problem),
+        BUILD / problem["id"],
+        args,
+        enabled,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Build-only tests
 # ---------------------------------------------------------------------------
@@ -228,17 +240,90 @@ def check_build_test(problem, exe, enabled):
     say("Running test executable...", "info", enabled)
 
     try:
-        proc = subprocess.run(
+        proc = subprocess.Popen(
             [str(exe)],
             cwd=ROOT,
             text=True,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            bufsize=1,
         )
     except OSError as error:
         say(f"Could not execute tests: {error}", "fail", enabled)
         return 1
 
-    if proc.stdout.startswith("No tests registered."):
+    passed = 0
+    failed = 0
+    total = 0
+    pending = None
+    no_tests = False
+
+    while True:
+        line = pending if pending is not None else proc.stdout.readline()
+        pending = None
+        if not line:
+            break
+        line = line.rstrip("\r\n")
+
+        if line.startswith("No tests registered."):
+            no_tests = True
+            continue
+        if line.startswith("RUN\t"):
+            name = line.partition("\t")[2]
+            total += 1
+            console.print(Text(f"  RUN {name}", style="dim"))
+            with console.status(f"Running {name}...", spinner="dots"):
+                result_line = proc.stdout.readline()
+
+            if result_line.startswith("PASS\t"):
+                passed += 1
+                console.print(Text(f"  ✓ PASS {name}", style="green"))
+            elif result_line.startswith("FAIL\t"):
+                failed += 1
+                console.print(Text(f"  ✗ FAIL {name}", style="red"))
+                details = []
+                detail_line = proc.stdout.readline()
+                while detail_line.startswith("      "):
+                    details.append(detail_line.strip())
+                    detail_line = proc.stdout.readline()
+                pending = detail_line
+                if details:
+                    console.print(
+                        Panel(
+                            Text("\n".join(details)),
+                            title=name,
+                            border_style="red",
+                            box=box.ROUNDED,
+                        )
+                    )
+            else:
+                failed += 1
+                console.print(
+                    Text(
+                        f"  ✗ FAIL {name}: test process stopped unexpectedly",
+                        style="red",
+                    )
+                )
+                if result_line:
+                    pending = result_line
+            continue
+        if line.startswith("SUMMARY\t"):
+            continue
+        console.print(Text(line))
+
+    stderr = proc.stderr.read()
+    return_code = proc.wait()
+    if stderr:
+        error_console.print(
+            Panel(
+                Text(stderr.rstrip()),
+                title="stderr",
+                border_style="yellow",
+                box=box.ROUNDED,
+            )
+        )
+
+    if no_tests and total == 0:
         say("No tests have been registered yet", "wait", enabled)
         group = problem["pset"]
         chapter = f"{group['id']}-{group['slug']}"
@@ -247,49 +332,160 @@ def check_build_test(problem, exe, enabled):
         )
         return 0
 
-    results = []
-    failure_details = {}
-    benchmark_output = []
-    pending_failure = None
-    lines = proc.stdout.splitlines()
+    if return_code or failed:
+        say(
+            f"{passed} passed · {failed} failed · {total} total",
+            "fail",
+            enabled,
+        )
+        return 1
 
-    for line in lines:
-        if line.startswith("PASS\t"):
-            results.append((line[len("PASS\t"):], "PASS"))
-            pending_failure = None
-        elif line.startswith("FAIL\t"):
-            name = line[len("FAIL\t"):]
-            results.append((name, "FAIL"))
-            failure_details[name] = []
-            pending_failure = name
-        elif line.startswith("BENCHMARK_PASS\t"):
-            name = line.partition("\t")[2]
-            results.append((f"Benchmark: {name}", "PASS"))
-            pending_failure = None
-        elif line.startswith("BENCHMARK_FAIL\t"):
-            benchmark_name = line.partition("\t")[2]
-            name = f"Benchmark: {benchmark_name}"
-            results.append((name, "FAIL"))
-            failure_details[name] = []
-            pending_failure = name
-        elif line.startswith("BENCH\t") or line.startswith("BENCHMARK\t"):
-            benchmark_output.append(line)
-        elif pending_failure is not None and line.startswith("      "):
-            failure_details[pending_failure].append(line.strip())
-        elif line.startswith(("SUMMARY\t", "BENCHMARK_SUMMARY\t")):
-            continue
+    say(
+        f"{passed} passed · {failed} failed · {total} total",
+        "ok",
+        enabled,
+    )
+    return 0
 
-    for name, detail_lines in failure_details.items():
-        if detail_lines:
-            console.print(
-                Panel(
-                    Text("\n".join(detail_lines)),
-                    title=name,
-                    border_style="red",
-                    box=box.ROUNDED,
+
+def benchmark(problem, args, enabled):
+    """Compile and run one standalone BUILD-problem benchmark."""
+    ident = problem["id"]
+    console.print()
+    say(f"{ident} — {problem['title']}", "info", enabled)
+
+    if problem["kind"] != "BUILD":
+        say("Benchmarks are available for BUILD component tests", "fail", enabled)
+        return 1
+
+    exe = compile_source(
+        benchmark_source(problem),
+        BUILD / f"bench-{ident}",
+        args,
+        enabled,
+    )
+    if exe is None:
+        return 1
+
+    say("Running standalone benchmark...", "info", enabled)
+    try:
+        with console.status("Running workloads...", spinner="dots"):
+            proc = subprocess.run(
+                [str(exe)],
+                cwd=ROOT,
+                text=True,
+                capture_output=True,
+            )
+    except OSError as error:
+        say(f"Could not execute benchmark: {error}", "fail", enabled)
+        return 1
+
+    rows = []
+    failed_checks = []
+    other_output = []
+    for line in proc.stdout.splitlines():
+        if line.startswith("BENCH\t"):
+            fields = line.split("\t")
+            if len(fields) != 5:
+                raise ValueError(f"Malformed benchmark result row: {line!r}")
+            _, label, operations, milliseconds, ns_per_operation = fields
+            rows.append(
+                (
+                    label,
+                    int(operations),
+                    float(milliseconds),
+                    float(ns_per_operation),
                 )
             )
+        elif line.startswith("CHECK_FAIL\t"):
+            failed_checks.append(line.partition("\t")[2])
+        elif line:
+            other_output.append(line)
 
+    if rows:
+        pairs = {}
+        for label, operations, milliseconds, ns_per_operation in rows:
+            scenario = label.partition(";")[2].strip() or label
+            lowered_label = label.lower()
+            if (
+                "dsa::" in lowered_label
+                or "dsa_allocator" in lowered_label
+                or lowered_label.startswith("dsa ")
+            ):
+                implementation = "custom"
+            elif "std::" in lowered_label or lowered_label.startswith("std "):
+                implementation = "stl"
+            else:
+                implementation = "other"
+
+            pair = pairs.setdefault(scenario, {})
+            pair[implementation] = (
+                operations,
+                milliseconds,
+                ns_per_operation,
+            )
+
+        def result_cell(result):
+            if result is None:
+                return "—"
+            _, elapsed_ms, _ = result
+            if elapsed_ms >= 1:
+                elapsed = f"{elapsed_ms:.2f}ms"
+            elif elapsed_ms >= 0.001:
+                elapsed = f"{elapsed_ms * 1_000:.1f}us"
+            else:
+                elapsed = f"{elapsed_ms * 1_000_000:.1f}ns"
+            return elapsed
+
+        table = Table(title="Custom vs STL", box=box.SIMPLE_HEAVY)
+        table.add_column(
+            "Workload",
+            no_wrap=True,
+            overflow="ellipsis",
+            max_width=32,
+        )
+        table.add_column("Ops", justify="right")
+        table.add_column("Custom", justify="right")
+        table.add_column("STL", justify="right")
+        table.add_column("Faster", justify="right")
+        for scenario, pair in pairs.items():
+            custom = pair.get("custom")
+            stl = pair.get("stl")
+            other = pair.get("other")
+            reference = custom or stl or other
+            custom_time = custom[1] if custom else None
+            stl_time = stl[1] if stl else None
+            if custom and custom_time == 0:
+                custom_time = custom[2]
+            if stl and stl_time == 0:
+                stl_time = stl[2]
+            if custom_time is not None and stl_time is not None:
+                ratio = (
+                    max(custom_time, stl_time) / min(custom_time, stl_time)
+                    if min(custom_time, stl_time) > 0
+                    else 1.0
+                )
+                if ratio < 1.05:
+                    faster = "tie"
+                elif custom_time < stl_time:
+                    faster = f"C {ratio:.2f}x"
+                else:
+                    faster = f"STL {ratio:.2f}x"
+            else:
+                faster = "—"
+            display_custom = custom or other
+            table.add_row(
+                scenario,
+                f"{reference[0]:,}",
+                result_cell(display_custom),
+                result_cell(stl),
+                faster,
+            )
+        console.print(table)
+    for check_result in failed_checks:
+        console.print(Text(f"  ✗ Result mismatch: {check_result}", style="red"))
+    for line in other_output:
+        console.print(Text(line))
     if proc.stderr:
         error_console.print(
             Panel(
@@ -300,90 +496,12 @@ def check_build_test(problem, exe, enabled):
             )
         )
 
-    if results:
-        table = Table(title="Build test results", box=box.SIMPLE_HEAVY)
-        table.add_column("Case")
-        table.add_column("Result", justify="right")
-
-        for name, result in results:
-            style = "green" if result == "PASS" else "red"
-            table.add_row(name, Text(result, style=style))
-
-        console.print(table)
-
-    if benchmark_output:
-        console.print(Text("Benchmark timings"))
-        for line in benchmark_output:
-            console.print(Text(f"    {line}"))
-
-    failed = sum(result == "FAIL" for _, result in results)
-    passed = len(results) - failed
-
-    if proc.returncode or failed:
-        say(
-            f"{passed} passed · {failed} failed · {len(results)} total",
-            "fail",
-            enabled,
-        )
+    if proc.returncode or failed_checks:
+        say(f"Benchmark failed (exit code {proc.returncode})", "fail", enabled)
         return 1
 
-    say(
-        f"{passed} passed · {failed} failed · {len(results)} total",
-        "ok",
-        enabled,
-    )
+    say("Benchmark completed", "ok", enabled)
     return 0
-
-
-def run_build_benchmarks(problem, exe, enabled):
-    """Run the benchmark cases registered in a BUILD test file."""
-    ident = problem["id"]
-    say("Running benchmark cases...", "info", enabled)
-
-    try:
-        proc = subprocess.run(
-            [str(exe), "--bench"],
-            cwd=ROOT,
-            text=True,
-            capture_output=True,
-        )
-    except OSError as error:
-        say(f"Could not execute benchmarks: {error}", "fail", enabled)
-        return 1
-
-    if proc.stdout.startswith("No benchmarks registered."):
-        say("No benchmarks have been registered yet", "wait", enabled)
-        group = problem["pset"]
-        chapter = f"{group['id']}-{group['slug']}"
-        console.print(
-            Text(f"    Add BENCHMARK_CASE entries to {chapter}/tests/{ident}.cpp")
-        )
-        return 0
-
-    print_output(proc)
-    if proc.returncode:
-        say("One or more benchmark cases failed", "fail", enabled)
-        return 1
-
-    say("Benchmark cases completed", "ok", enabled)
-    return 0
-
-
-def benchmark(problem, args, enabled):
-    """Compile and run benchmarks for one BUILD problem."""
-    ident = problem["id"]
-    console.print()
-    say(f"{ident} — {problem['title']}", "info", enabled)
-    console.print(Text(f"    Type: {problem['kind'].title()}"))
-
-    if problem["kind"] != "BUILD":
-        say("Benchmarks are available for BUILD component tests", "fail", enabled)
-        return 1
-
-    exe = build_problem(problem, args, enabled)
-    if exe is None:
-        return 1
-    return run_build_benchmarks(problem, exe, enabled)
 
 
 # ---------------------------------------------------------------------------
@@ -422,8 +540,6 @@ def check_golden_cases(problem, exe, enabled):
 
     total = len(cases)
     failed = 0
-    results = []
-
     say(f"Running {total} test case(s)...", "info", enabled)
 
     for index, case in enumerate(cases, 1):
@@ -456,22 +572,24 @@ def check_golden_cases(problem, exe, enabled):
         if stderr_nonempty is not None and not isinstance(stderr_nonempty, bool):
             raise ValueError(f"{name}: stderr_nonempty must be a boolean")
 
+        console.print(Text(f"  RUN {index}/{total} {name}", style="dim"))
         try:
             environment = os.environ.copy()
             environment.update(env_overrides)
-            proc = subprocess.run(
-                [str(exe), *case_args],
-                input=case.get("input", ""),
-                text=True,
-                capture_output=True,
-                timeout=timeout,
-                cwd=ROOT,
-                env=environment,
-            )
+            with console.status(f"Running {name}...", spinner="dots"):
+                proc = subprocess.run(
+                    [str(exe), *case_args],
+                    input=case.get("input", ""),
+                    text=True,
+                    capture_output=True,
+                    timeout=timeout,
+                    cwd=ROOT,
+                    env=environment,
+                )
 
         except subprocess.TimeoutExpired:
             failed += 1
-            results.append((name, "FAIL"))
+            console.print(Text(f"  ✗ FAIL {name}", style="red"))
             console.print(
                 Panel(
                     f"Timed out after {timeout}s",
@@ -484,7 +602,7 @@ def check_golden_cases(problem, exe, enabled):
 
         except OSError as error:
             failed += 1
-            results.append((name, "FAIL"))
+            console.print(Text(f"  ✗ FAIL {name}", style="red"))
             console.print(
                 Panel(
                     Text(str(error)),
@@ -511,11 +629,11 @@ def check_golden_cases(problem, exe, enabled):
             and proc.stdout == expected
             and stderr_matches
         ):
-            results.append((name, "PASS"))
+            console.print(Text(f"  ✓ PASS {name}", style="green"))
             continue
 
         failed += 1
-        results.append((name, "FAIL"))
+        console.print(Text(f"  ✗ FAIL {name}", style="red"))
         print_failure_details(expected, proc.stdout, proc.stderr)
         if not exit_code_matches:
             expected_status = (
@@ -541,16 +659,6 @@ def check_golden_cases(problem, exe, enabled):
                     box=box.ROUNDED,
                 )
             )
-
-    table = Table(title="Golden test results", box=box.SIMPLE_HEAVY)
-    table.add_column("Case")
-    table.add_column("Result", justify="right")
-
-    for name, result in results:
-        style = "green" if result == "PASS" else "red"
-        table.add_row(name, Text(result, style=style))
-
-    console.print(table)
 
     passed = total - failed
 
@@ -746,7 +854,7 @@ def main():
 
     bench = sub.add_parser(
         "bench",
-        help="run only registered C++ benchmarks",
+        help="run standalone C++ benchmark files",
     )
     bench.add_argument(
         "id",
@@ -819,16 +927,28 @@ def main():
             )
 
         if args.command == "bench":
-            build_problems = [problem for problem in selected if problem["kind"] == "BUILD"]
-            if not build_problems:
+            if args.id in problems and problems[args.id]["kind"] != "BUILD":
                 raise RuntimeError(
-                    "No BUILD component tests selected; benchmarks are registered "
-                    "in BUILD test files"
+                    "Standalone benchmarks are currently available for BUILD problems"
                 )
-            skipped = len(selected) - len(build_problems)
+            benchmark_problems = [
+                problem
+                for problem in selected
+                if problem["kind"] == "BUILD"
+                and benchmark_source(problem).is_file()
+            ]
+            if not benchmark_problems:
+                raise RuntimeError(
+                    f"No standalone benchmark files found for {args.id!r}"
+                )
+            skipped = len(selected) - len(benchmark_problems)
             if skipped:
-                say(f"Skipping {skipped} non-BUILD problem(s)", "wait", color)
-            selected = build_problems
+                say(
+                    f"Skipping {skipped} problem(s) without BUILD benchmark files",
+                    "wait",
+                    color,
+                )
+            selected = benchmark_problems
 
         # Check selected problems
         failures = 0

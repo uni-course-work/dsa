@@ -15,27 +15,36 @@ python -m pip install -r requirements.txt
 ./dsa list
 ./dsa show 02-02
 ./dsa check 02-02
+./dsa bench 01-01
+./dsa bench 01
 ./dsa bench 02-02
 ./dsa check 01
 ./dsa check all --keep-going
 ```
 
-`dsa check ID` compiles only the selected problem, runs its `TEST_CASE`s, then
-runs any registered `BENCHMARK_CASE`s. `dsa check NN` does the same for every
-problem in chapter `NN`; add `--keep-going` to continue through
-all problems after a failure. `dsa check all` selects every problem. BUILD
-problems use a C++ test translation unit in `<NN>-<chapter>/tests/ID.cpp`;
+`dsa check ID` compiles only the selected problem and runs correctness tests.
+`dsa check NN` does the same for every problem in chapter `NN`; add
+`--keep-going` to continue through all problems after a failure.
+`dsa check all` selects every problem. BUILD problems use a C++ test
+translation unit in `<NN>-<chapter>/tests/ID.cpp`;
 SOLVE problems use the solution at
 `<NN>-<chapter>/psets/<ID>.cpp` and golden cases in `<NN>-<chapter>/tests/<ID>.json`; TOOL problems
 use `<NN>-<chapter>/tools/ID-name/main.cpp` and golden cases in
 `<NN>-<chapter>/tests/ID.json`. A successful
 compile with no registered cases is reported as `EMPTY`, never as a test pass.
 The runner uses `$CXX` (default `c++`) and C++20. Use `--compiler 'clang++'` to
-choose another compiler, or `--no-color` to disable terminal colors.
-Problem lists, statements, and test summaries are formatted with Rich; color
-is disabled automatically when output is redirected.
-Use `dsa bench ID` to run only registered benchmarks for a BUILD component
-test, without running the correctness cases.
+choose another compiler, or `--no-color` to disable terminal colors. Both
+correctness tests and standalone benchmarks compile with `-O2`.
+Problem lists, statements, and test progress are formatted with Rich; color is
+disabled automatically when output is redirected.
+
+`dsa bench ID` compiles and runs the standalone benchmark at
+`<NN>-<chapter>/bench/ID.cpp`. Pass a chapter ID (for example `01`) to run
+every benchmark file in that chapter, or `all` to run every available
+benchmark. Benchmarks are separate from correctness tests and compare the
+custom implementation with a standard-library baseline where applicable.
+Results are displayed as a table; they are informational, not pass/fail
+performance thresholds.
 
 ## Problem contracts
 
@@ -83,6 +92,7 @@ error paths. Optional `timeout_seconds` sets a per-case timeout.
 - `<NN>-<chapter>/README.md`: all descriptions and statements for that chapter.
 - `<NN>-<chapter>/psets/`: standalone SOLVE starters.
 - `<NN>-<chapter>/tests/`: C++ unit tests and all SOLVE/TOOL stdin/stdout golden cases.
+- `<NN>-<chapter>/bench/`: standalone C++ comparative benchmarks.
 - `<NN>-<chapter>/tools/`: standalone tool starters.
 - `<NN>-<chapter>/lib/dsa/`: public headers for that chapter's data structures and algorithms.
 - `harness/`: test macros and `Tracked`, a value type that counts copy/move and

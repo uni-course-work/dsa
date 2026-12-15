@@ -10,6 +10,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -89,10 +90,21 @@ Timing benchmark(const std::string& label, std::size_t operation_count, Function
 
     const Timing result{operation_count, elapsed};
     const auto milliseconds = std::chrono::duration<double, std::milli>(elapsed).count();
-    std::cout << "BENCH\t" << label << "\t" << operation_count << " ops\t"
-              << std::fixed << std::setprecision(3) << milliseconds << " ms\t"
-              << std::setprecision(1) << result.nanoseconds_per_operation() << " ns/op\n";
+    std::cout << "BENCH\t" << label << '\t' << operation_count << '\t'
+              << std::fixed << std::setprecision(6) << milliseconds << '\t'
+              << std::setprecision(1) << result.nanoseconds_per_operation()
+              << '\n';
     return result;
+}
+
+template <class Actual, class Expected>
+bool check_equal(std::string_view label, const Actual& actual,
+                 const Expected& expected) {
+    if (actual != expected) {
+        std::cout << "CHECK_FAIL\t" << label << '\n';
+        return false;
+    }
+    return true;
 }
 
 }  // namespace dsa_harness
